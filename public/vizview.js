@@ -1,20 +1,16 @@
-// Parent side of the visualizer: owns the frame, fetches audio and passes it on.
+// Parent side of the visualizer: owns the frame, gets audio and passes it on.
+import { createSimulator } from './simulate.js';
 
-const FRAME = 2048; // 1024 left samples then 1024 right, unsigned, 128 is silence
-
-export function createVisualizerView({ host, reduced, demo, scale, fps = 30, playing }) {
+export function createVisualizerView({ host, reduced, demo, scale, fps = 30, playing, source }) {
     const $ = id => document.getElementById(id);
     let active = false;
     let started = false;
     let frame = null;
     let ready = false;
-    let request = null;
-    let retry = 0;
-    let synth = 0;
+    let hush = null;
     let watchdog = 0;
     let nameTimer = 0;
     let trackId = null;
-    let clock = 0;
 
     function message(text, hint, startable) {
         $('viz-start').disabled = !startable;
@@ -32,63 +28,27 @@ export function createVisualizerView({ host, reduced, demo, scale, fps = 30, pla
         send({ type: 'audio', data: samples.buffer });
     }
 
-    // Demo only: there is no real audio, and the screen says DEMO.
-    function synthesize() {
-        const samples = new Uint8Array(FRAME);
-        samples.fill(128);
-        if (playing()) {
-            clock += 0.033;
-            const beat = Math.exp(-(clock % 0.5) * 9);
-            for (let i = 0; i < FRAME / 2; i++) {
-                const t = clock + i / 44100;
-                const bass = 70 * beat * Math.sin(t * 2 * Math.PI * 62);
-                const mid = 22 * Math.sin(t * 2 * Math.PI * 440) * (0.6 + 0.4 * Math.sin(clock * 1.7));
-                samples[i] = 128 + bass + mid + 8 * Math.sin(t * 2 * Math.PI * 3100);
-                samples[FRAME / 2 + i] = 128 + bass + 22 * Math.sin(t * 2 * Math.PI * 554) + 6 * Math.sin(t * 2 * Math.PI * 5200);
-            }
-        }
-        deliver(samples);
+    /** Over the store version's link the sound may have to be made up, and must say so. */
+    function note(text) {
+        $('viz-demo').textContent = text || 'DEMO';
+        $('viz-demo').hidden = !(demo || text);
     }
 
     function listen() {
         if (demo) {
-            synth = setInterval(synthesize, 33);
-            return;
+            // Demo only: there is no real audio, and the screen says DEMO.
+            const simulate = createSimulator();
+            const synth = setInterval(() => deliver(simulate(playing())), 33);
+            hush = () => clearInterval(synth);
+        } else {
+            hush = source(deliver, note, playing);
         }
-        const control = new AbortController();
-        request = control;
-        let held = new Uint8Array(0);
-        const again = () => {
-            if (request === control && !control.signal.aborted)
-                retry = setTimeout(listen, 2000);
-        };
-        fetch('audio', { signal: control.signal }).then(response => {
-            if (!response.ok || !response.body)
-                throw new Error('no audio');
-            const reader = response.body.getReader();
-            const read = () => reader.read().then(result => {
-                if (result.done)
-                    return again();
-                const joined = new Uint8Array(held.length + result.value.length);
-                joined.set(held);
-                joined.set(result.value, held.length);
-                const whole = Math.floor(joined.length / FRAME);
-                // Only the newest frame matters.
-                if (whole)
-                    deliver(joined.slice((whole - 1) * FRAME, whole * FRAME));
-                held = joined.slice(whole * FRAME);
-                return read();
-            });
-            return read();
-        }).catch(again);
     }
 
     function quiet() {
-        clearInterval(synth);
-        clearTimeout(retry);
-        if (request)
-            request.abort();
-        request = null;
+        if (hush)
+            hush();
+        hush = null;
     }
 
     function close() {
@@ -151,7 +111,7 @@ export function createVisualizerView({ host, reduced, demo, scale, fps = 30, pla
             }
             active = on;
             document.getElementById('stage').classList.toggle('viz', on);
-            $('viz-demo').hidden = !demo;
+            note('');
             $('viz-name').hidden = true;
             if (!on) {
                 close();

@@ -188,3 +188,32 @@ The CD's track list is read with the kernel's ioctls (`lib/toc.py`, using `/usr/
 - Art is not loaded from local or private network addresses.
 - Titles in scripts outside the built-in dot font (for example Japanese or Cyrillic) use a system
   font.
+
+## bridgething store version (Linux only)
+
+The same page and the same `lib/`, installed from bridgething's desktop app, which runs the
+computer half as an extension. No terminal and no SSH. It talks to the page over bridgething's
+own messages, so it also works over Bluetooth, where the visualizer may switch to motion that
+is labelled as simulated.
+
+It needs `playerctl`; volume, visualizer sound, CD data and ripping use `wpctl`, `pactl`,
+`parec`, `busctl`, `udevadm`, `cdparanoia` and `/usr/bin/python3`. The screen names what is
+missing. RIP CD appears only with the CD Mode GNOME extension.
+
+Differences from the version above: no cover images from the music's folder, no art that a
+browser leaves in `/tmp`, and art a player links to is fetched only from the hosts listed in
+`store/manifest.json`.
+
+It has the same app id as the sideloaded webapp, so it replaces it. To go back, run
+`node carthing/install.js`.
+
+| Command | What it does |
+|---|---|
+| `node store/shots.js` | Retakes the screenshots from demo mode (needs Chromium) |
+| `node store/build.js` | Builds the static store site into `dist/store/`; publishes nothing |
+
+The store test runs the extension under Node with a stand-in for Deno, against a fake daemon.
+
+## License
+
+MIT, see `LICENSE`. Vendored and ported parts keep their own notices: `THIRD-PARTY.md`.

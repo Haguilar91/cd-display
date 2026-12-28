@@ -11,6 +11,9 @@ import { createRipControl } from './lib/ripcontrol.js';
 import { createArtLoader } from './lib/art.js';
 import { rateLimited } from './lib/musicbrainz.js';
 import { createAudioCapture, FRAME_BYTES } from './lib/audio.js';
+import { runCommand, validateCommand } from './lib/commands.js';
+
+export { validateCommand };
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), 'public');
 const TYPES = {
@@ -65,34 +68,6 @@ export function staticPath(pathname, root = PUBLIC) {
         return null;
     const file = resolve(root, `.${p === '/' ? '/index.html' : p}`);
     return file.startsWith(root + sep) && TYPES[extname(file)] ? file : null;
-}
-
-/** Returns the clean command, or null if the body is not an allowed command. */
-export function validateCommand(body) {
-    if (!body || typeof body !== 'object' || Array.isArray(body))
-        return null;
-    const keys = Object.keys(body).filter(k => k !== 'action');
-    switch (body.action) {
-    case 'rip':
-    case 'playpause':
-    case 'stop':
-    case 'next':
-    case 'previous':
-    case 'back':
-        return keys.length ? null : { action: body.action };
-    case 'volume':
-        return keys.length === 1 && Number.isFinite(body.delta) ? { action: 'volume', delta: body.delta } : null;
-    case 'seek':
-        return keys.length === 2 && Number.isFinite(body.positionMs) && body.positionMs >= 0 &&
-            typeof body.trackId === 'string' && body.trackId
-            ? { action: 'seek', positionMs: body.positionMs, trackId: body.trackId } : null;
-    case 'source':
-        if (!keys.length)
-            return { action: 'source' };
-        return keys.length === 1 && typeof body.id === 'string' && body.id ? { action: 'source', id: body.id } : null;
-    default:
-        return null;
-    }
 }
 
 function send(res, status, body = '', type = 'text/plain; charset=utf-8', extra = {}) {
@@ -156,24 +131,8 @@ export function createServer({ app, audio = null, root = PUBLIC, heartbeat = 500
             }
             if (!cmd)
                 return send(res, 400, 'bad command');
-            if (cmd.id !== undefined && !app.state().sources.some(s => s.id === cmd.id))
-                return send(res, 400, 'unknown source');
-            if (cmd.action === 'seek') {
-                const { track } = app.state();
-                if (!track || track.id !== cmd.trackId)
-                    return send(res, 409, JSON.stringify({ ok: false }), 'application/json');
-                if (cmd.positionMs > track.durationMs)
-                    return send(res, 400, 'bad position');
-            }
-            if (cmd.action === 'rip') {
-                const answer = app.startRip ? await app.startRip() : null;
-                if (!answer)
-                    return send(res, 409, JSON.stringify({ ok: false }), 'application/json');
-                const started = answer.result === 'started' || answer.result === 'opened';
-                return send(res, 200, JSON.stringify({ ok: started, ...answer }), 'application/json');
-            }
-            const ok = await app.command(cmd);
-            return send(res, ok ? 200 : 409, JSON.stringify({ ok }), 'application/json');
+            const { status, body } = await runCommand(app, cmd);
+            return send(res, status, ...(typeof body === 'string' ? [body] : [JSON.stringify(body), 'application/json']));
         }
         if (req.method !== 'GET')
             return send(res, 405, 'method not allowed');

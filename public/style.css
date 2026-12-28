@@ -527,3 +527,6 @@ body.frame .controls { display: block; position: absolute; }
 body.device .legend.on, body.device #lyrics-lines p.d0 { text-shadow: none; }
 body.device .bar i.on, body.device #cd-calendar b.on, body.device #key-play.lamp::before,
 body.device #key-stop.lamp::before, body.device #seek.drag .bar i.on { box-shadow: none; }
+
+/* What the computer is missing (store version). */
+#problem { position: absolute; left: 24px; right: 24px; top: 52px; z-index: 5; padding: 4px 8px; font-size: 18px; font-weight: bold; letter-spacing: 1px; text-align: center; color: #ffb347; background: rgba(4,8,7,0.92); border: 1px solid #6b4a16; pointer-events: none; }
