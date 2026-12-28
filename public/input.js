@@ -7,14 +7,21 @@ export const CONTROLS = {
     dialPress: { action: 'playpause' },
     back: { action: 'back' },
     preset1: { action: 'view', view: 'cd' },
-    preset2: { action: 'view', view: 'art' },
+    preset2: { action: 'view', view: 'art', alternate: 'viz' }, // pressing again switches
     preset3: { action: 'view', view: 'lyrics' },
     preset4: { action: 'next' },
     top: { action: 'source' },
     tap: { action: 'playpause' },
     swipeLeft: { action: 'next' },
     swipeRight: { action: 'previous' },
+    swipeUp: { action: 'preset', step: 1 }, // visualizer only
+    swipeDown: { action: 'preset', step: -1 },
 };
+
+/** Which view a preset leads to; a preset with an alternate switches between the two. */
+export function nextView(current, action) {
+    return action.alternate && current === action.view ? action.alternate : action.view;
+}
 
 const KEYS = {
     ArrowUp: 'dialUp', ArrowDown: 'dialDown', Enter: 'dialPress', Escape: 'back',
@@ -63,10 +70,12 @@ export function createWheel() {
     };
 }
 
-/** A tap or a horizontal swipe (stage pixels), never both. */
+/** A tap or a swipe (stage pixels), never both. */
 export function gestureControl(dx, dy) {
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5)
         return dx < 0 ? 'swipeLeft' : 'swipeRight';
+    if (Math.abs(dy) >= 60 && Math.abs(dy) > Math.abs(dx) * 1.5)
+        return dy < 0 ? 'swipeUp' : 'swipeDown';
     return Math.abs(dx) < 15 && Math.abs(dy) < 15 ? 'tap' : null;
 }
 
@@ -112,7 +121,7 @@ export function createInput({ dispatch, onRaw = () => {}, toStage }) {
 
         let start = null;
         screen.addEventListener('pointerdown', event => {
-            if (event.button !== 0 || !event.isPrimary)
+            if (event.button !== 0 || !event.isPrimary || (event.target.closest && event.target.closest('button')))
                 return;
             start = { x: event.clientX, y: event.clientY, id: event.pointerId };
             if (screen.setPointerCapture)

@@ -217,11 +217,11 @@ body {
 
 /* Overlays */
 .overlay { position: absolute; background: #040807; border: 1px solid #2b7a6b; }
-#volume { left: 60px; right: 60px; bottom: 24px; height: 72px; display: flex; align-items: center; padding: 0 22px; }
+#volume { left: 76px; right: 76px; bottom: 66px; height: 72px; display: flex; align-items: center; padding: 0 22px; }
 #volume-bar { flex: 1; height: 30px; margin: 0 20px; }
 #volume-value { min-width: 48px; text-align: right; font-size: 32px; font-weight: bold; }
 #volume-mute { margin: 0 0 0 16px; }
-#source { left: 134px; top: 160px; width: 500px; height: 140px; text-align: center; }
+#source { left: 150px; top: 176px; width: 500px; height: 140px; text-align: center; }
 #source .caption { margin-top: 20px; }
 #source-text { width: 468px; margin: 16px auto 0; }
 
@@ -292,3 +292,39 @@ body.frame .controls { display: block; position: absolute; }
 }
 #lyrics-box::before { top: 0; background: linear-gradient(#040807, rgba(4,8,7,0)); }
 #lyrics-box::after { bottom: 0; background: linear-gradient(rgba(4,8,7,0), #040807); }
+
+/* Visualizer: full screen picture behind a slim display strip. */
+#viz { display: none; position: absolute; left: 0; top: 0; width: 800px; height: 480px; background: #000; }
+#stage.viz #viz { display: block; }
+#viz iframe { position: absolute; left: 0; top: 0; width: 800px; height: 480px; border: 0; pointer-events: none; }
+#viz-strip {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 800px;
+    height: 54px;
+    background: rgba(4,8,7,0.94);
+    border-top: 1px solid #2b7a6b;
+}
+#viz-track { position: absolute; left: 16px; top: 10px; }
+#viz-title { position: absolute !important; left: 96px; top: 11px; width: 556px; }
+#viz-time { position: absolute; right: 16px; top: 10px; }
+#viz-demo, #viz-name { position: absolute; background: rgba(4,8,7,0.9); font-size: 20px; line-height: 30px; padding: 0 10px; }
+#viz-demo { left: 12px; top: 12px; color: #ffb347; letter-spacing: 3px; font-weight: bold; }
+#viz-name { left: 12px; bottom: 66px; max-width: 776px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#viz-message { position: absolute; left: 0; top: 0; width: 800px; height: 426px; background: #040807; text-align: center; }
+#viz-message-text { padding-top: 130px; font-size: 40px; font-weight: bold; letter-spacing: 3px; color: #ffb347; }
+#viz-message p { margin-top: 18px; font-size: 24px; color: #3fae9a; }
+#viz-art {
+    margin-top: 30px;
+    min-width: 140px;
+    height: 56px;
+    font-size: 24px;
+    font-weight: bold;
+    font-family: inherit;
+    letter-spacing: 3px;
+    color: #5ff2d6;
+    background: #040807;
+    border: 1px solid #2b7a6b;
+    cursor: pointer;
+}

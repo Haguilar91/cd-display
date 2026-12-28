@@ -12,7 +12,7 @@
 <div id="device">
   <div class="controls presets">
     <button type="button" data-control="preset1" data-view="cd" aria-label="Preset 1: CD view">1</button>
-    <button type="button" data-control="preset2" data-view="art" aria-label="Preset 2: art view">2</button>
+    <button type="button" data-control="preset2" data-view="art" aria-label="Preset 2: art view or visualizer">2</button>
     <button type="button" data-control="preset3" data-view="lyrics" aria-label="Preset 3: lyrics view">3</button>
     <button type="button" data-control="preset4" aria-label="Preset 4: next track">4</button>
     <button type="button" class="small" data-control="top" aria-label="Top button: switch source">M</button>
@@ -100,6 +100,23 @@
         </section>
       </main>
 
+    </div>
+
+    <div id="viz">
+      <div id="viz-demo" hidden>DEMO</div>
+      <div id="viz-name" hidden></div>
+      <div id="viz-message" hidden>
+        <div id="viz-message-text"></div>
+        <p id="viz-message-hint"></p>
+        <button type="button" id="viz-art">ART</button>
+      </div>
+      <div id="viz-strip">
+        <div id="viz-track"></div>
+        <div id="viz-title"></div>
+        <div id="viz-time"></div>
+      </div>
+    </div>
+
       <div id="volume" class="overlay" hidden>
         <span class="caption">VOLUME</span>
         <div id="volume-bar" class="bar"></div>
@@ -110,7 +127,6 @@
         <div class="caption">SOURCE</div>
         <div id="source-text"></div>
       </div>
-    </div>
   </div>
 </div>
 <pre id="debug" hidden></pre>

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './lib/app.js';
 import { createWatcher } from './lib/players.js';
 import { exec } from './lib/exec.js';
+import { createAudioCapture, FRAME_BYTES } from './lib/audio.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), 'public');
 const TYPES = {
@@ -22,11 +23,27 @@ const HEADERS = {
     'Cache-Control': 'no-store',
 };
 
+// The visualizer page alone may compile code (MilkDrop presets use new Function).
+// It gets no network access at all; the main page hands it the audio.
+const VIZ_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src data:; " +
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
 export const allowedHost = (host, port) => host === `localhost:${port}` || host === `127.0.0.1:${port}`;
 
 /** No Origin (not a browser) is fine; "null" and foreign origins are not. */
 export const allowedOrigin = (origin, port) => origin === undefined ||
     origin === `http://localhost:${port}` || origin === `http://127.0.0.1:${port}`;
+
+/** A page on another site must not be able to start the capture. */
+export const allowedSite = site => site === undefined || site === 'same-origin' || site === 'none';
+
+/** Send an audio frame unless this client is falling behind. */
+export function writeFrame(res, frame) {
+    if (res.writableLength > FRAME_BYTES * 3)
+        return false;
+    res.write(frame);
+    return true;
+}
 
 /** File under public/ for a request path, or null. */
 export function staticPath(pathname, root = PUBLIC) {
@@ -85,7 +102,7 @@ function readBody(req, limit) {
     });
 }
 
-export function createServer({ app, root = PUBLIC, heartbeat = 5000 }) {
+export function createServer({ app, audio = null, root = PUBLIC, heartbeat = 5000 }) {
     const streams = new Set();
     const write = (res, event, data) => {
         // A client that stopped reading is dropped rather than buffered for ever.
@@ -141,6 +158,15 @@ export function createServer({ app, root = PUBLIC, heartbeat = 5000 }) {
             res.on('close', () => streams.delete(res));
             return undefined;
         }
+        if (pathname === '/audio' && audio) {
+            if (!allowedOrigin(req.headers.origin, port) || !allowedSite(req.headers['sec-fetch-site']))
+                return send(res, 403, 'forbidden');
+            res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/octet-stream' });
+            res.flushHeaders();
+            const unsubscribe = audio.subscribe(frame => writeFrame(res, frame));
+            res.on('close', unsubscribe);
+            return undefined;
+        }
         if (pathname === '/art') {
             const art = app.art();
             return art ? send(res, 200, art.body, art.type) : send(res, 404, 'no art');
@@ -149,7 +175,8 @@ export function createServer({ app, root = PUBLIC, heartbeat = 5000 }) {
         if (file) {
             try {
                 if ((await realpath(file)).startsWith(await realpath(root) + sep))
-                    return send(res, 200, await readFile(file), TYPES[extname(file)]);
+                    return send(res, 200, await readFile(file), TYPES[extname(file)],
+                        file === resolve(root, 'viz.html') ? { 'Content-Security-Policy': VIZ_CSP } : {});
             } catch {
                 // not there
             }
@@ -204,7 +231,9 @@ function main() {
         onPlayers: (players, at) => app.setPlayers(players, at),
         onTick: () => app.tick(),
     });
-    const server = createServer({ app });
+    const audio = createAudioCapture({ exec });
+    const server = createServer({ app, audio });
+    process.on('exit', () => audio.stop());
     server.on('error', e => {
         console.error(`server: ${e.message}`);
         process.exit(1);
@@ -218,8 +247,9 @@ function main() {
         if (req.method === 'POST')
             watcher.poke(250);
     });
-    for (const signal of ['SIGINT', 'SIGTERM']) {
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
         process.on(signal, () => {
+            audio.stop();
             watcher.stop();
             process.exit(0);
         });

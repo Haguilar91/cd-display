@@ -1,7 +1,8 @@
 import { sevenSegment, dotLine, AMBER, TEAL } from './vfd.js';
-import { createInput } from './input.js';
+import { createInput, nextView } from './input.js';
 import { createDemo } from './demo.js';
 import { glyphs } from './font.js';
+import { createVisualizerView } from './vizview.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -9,7 +10,7 @@ const rotate = params.get('rotate') === '90' ? 90 : params.get('rotate') === '27
 const frame = params.get('frame') === '1';
 const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const reduced = Boolean(motion && motion.matches);
-const VIEWS = ['cd', 'art', 'lyrics'];
+const VIEWS = ['cd', 'art', 'lyrics', 'viz'];
 const VOLUME_STEP = 0.04;
 
 let S = null; // last state from the server
@@ -51,6 +52,7 @@ const widgets = {
     signal: line('signal-text', { pitch: 8, center: true, color: AMBER }),
     message: line('lyrics-message', { pitch: 6, center: true }),
     source: line('source-text', { pitch: 6, center: true, color: TEAL }),
+    vizTitle: line('viz-title', { pitch: 3 }),
 };
 const digits = {
     track: sevenSegment($('cd-track'), 100),
@@ -58,6 +60,8 @@ const digits = {
     artTime: sevenSegment($('art-time'), 72),
     artLength: sevenSegment($('art-length'), 32),
     lyricsTime: sevenSegment($('lyrics-time'), 30),
+    vizTrack: sevenSegment($('viz-track'), 34),
+    vizTime: sevenSegment($('viz-time'), 34),
 };
 
 function segments(id, count) {
@@ -203,6 +207,7 @@ function tick() {
     digits.cdTime.set(time);
     digits.artTime.set(time);
     digits.lyricsTime.set(time);
+    digits.vizTime.set(time);
     digits.artLength.set(length ? clock(length) : '--:--');
     const fraction = length ? ms / length : 0;
     cdProgress(fraction);
@@ -282,6 +287,16 @@ const lyrics = (() => {
     };
 })();
 
+/* ---------- visualizer ---------- */
+
+const visualizer = createVisualizerView({
+    host: $('viz'),
+    reduced,
+    demo: params.has('demo'),
+    scale: Number(params.get('vizscale')) || 0.6,
+    playing: () => Boolean(S && S.status === 'playing'),
+});
+
 /* ---------- render ---------- */
 
 function setText(id, text) {
@@ -342,7 +357,8 @@ function render() {
     $('leg-mute').hidden = !(connected && S && S.muted);
     if (frame)
         $('dial').classList.toggle('playing', status === 'playing');
-    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === view)));
+    const shownView = view === 'viz' ? 'art' : view; // preset 2 covers both
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === shownView)));
     if (frame)
         $('dial').setAttribute('aria-pressed', String(status === 'playing'));
 
@@ -351,6 +367,8 @@ function render() {
     if (screen === 'idle')
         widgets.notice.set('NO DISC');
 
+    // The visualizer (and with it the audio capture) exists only while it is on screen.
+    visualizer.show(screen === 'viz' && !document.hidden, track ? track.id : null);
     showArt();
     const title = track ? track.title : '';
     const artist = track ? track.artist : '';
@@ -365,6 +383,10 @@ function render() {
         widgets.artTitle.set(title);
         widgets.artArtist.set(artist);
         widgets.artAlbum.set(track.album);
+    } else if (screen === 'viz') {
+        widgets.vizTitle.set(artist ? `${title} – ${artist}` : title);
+        const n = track.number;
+        digits.vizTrack.set(n ? (n < 10 ? `0${n}` : String(n)) : '--');
     } else if (screen === 'lyrics') {
         const both = artist ? `${title} – ${artist}` : title;
         // Keep the dot matrix for the title if only the artist needs a system font.
@@ -499,8 +521,13 @@ function sendVolume() {
 }
 
 function dispatch(action) {
-    if (action.action === 'view') {
-        view = action.view;
+    if (action.action === 'preset') {
+        visualizer.step(action.step);
+    } else if (action.action === 'view') {
+        // With reduced motion, a second press starts the visualizer instead of leaving.
+        if (view === action.alternate && visualizer.start())
+            return;
+        view = nextView(view, action);
         try {
             localStorage.setItem('cd-display.view', view);
         } catch (e) {
@@ -577,6 +604,8 @@ function start() {
         document.fonts.ready.then(layout);
     render();
     setInterval(tick, 200);
+    document.addEventListener('visibilitychange', render);
+    $('viz-art').addEventListener('click', () => dispatch({ action: 'view', view: 'art' }));
 
     if (params.has('demo')) {
         demo = createDemo(params.get('demo'), apply);

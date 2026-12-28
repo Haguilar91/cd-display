@@ -7,7 +7,8 @@ Thing later.
 
 ## Requirements
 
-Node 26, `playerctl`, `wpctl` (PipeWire). For audio CDs, `cdparanoia`. No npm packages.
+Node 26, `playerctl`, `wpctl` (PipeWire). For audio CDs, `cdparanoia`. For the visualizer,
+`parec` and `pactl`. No npm packages; Butterchurn is vendored in `public/vendor/`.
 
 ## Run
 
@@ -25,10 +26,11 @@ The server listens on 127.0.0.1 only. It does not start at login.
 | Turn dial | Mouse wheel (either axis), Up / Down | System volume (0 to 100%) |
 | Press dial | Enter | Play / pause |
 | Back | Esc | Restart the song after 3 s, otherwise previous track |
-| Preset 1 / 2 / 3 | `1` / `2` / `3` | CD / Art / Lyrics view (remembered) |
+| Preset 1 / 3 | `1` / `3` | CD / Lyrics view (remembered) |
+| Preset 2 | `2` | Art view; press again to switch between art and visualizer |
 | Preset 4 | `4` | Next track |
 | Small top button | `M` | Switch source |
-| Touch | Click, drag | Tap: play/pause. Swipe left: next. Swipe right: previous |
+| Touch | Click, drag | Tap: play/pause. Swipe left: next. Swipe right: previous. In the visualizer, swipe up or down: other preset |
 
 Wheel up or right turns the volume up. All input mapping is in `public/input.js`.
 
@@ -39,14 +41,31 @@ Wheel up or right turns the volume up. All input mapping is in `public/input.js`
 | `?frame=1` | Clickable Car Thing style controls around the screen |
 | `?debug=1` | Overlay with raw key, wheel and pointer events and the action taken |
 | `?rotate=90` or `270` | For a 480x800 screen mounted upright |
-| `?view=cd`, `art`, `lyrics` | Start in that view |
+| `?view=cd`, `art`, `lyrics`, `viz` | Start in that view |
 | `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `idle`, `nosignal` |
+| `?vizscale=0.6` | Visualizer render size, 0.25 to 1; lowered automatically if frames are slow |
 | `?demo=1&t=90&overlay=volume` | Demo position in seconds; `overlay` is `volume` or `source` |
 
 ## What is shown
 
 The source shown is the player that most recently started playing, else the most recently active
 paused one. `M` picks another; that choice holds until the player closes.
+
+## Visualizer
+
+MilkDrop visuals (Butterchurn) driven by what the computer is playing.
+
+**The pictures move fast and can flash.** Do not use it if flashing images affect you. Four presets
+that flashed hard in a test are left out, but that test used synthetic sound and cannot promise the
+rest never flash. With "reduce motion" set, it waits for a second press of `2` before starting.
+
+It listens only to the monitor of the default output (never a microphone), only while a page is
+showing the visualizer, and checks that the capture really is on a monitor before using it. The
+audio goes from this service to the page on this computer and nowhere else; nothing is stored.
+It follows the whole output, so other sounds move the picture too.
+
+The visualizer page `viz.html` runs in a frame and is the only page allowed to compile code
+(`unsafe-eval`, needed by the presets); it has no network access of its own.
 
 ## What is sent online
 
@@ -61,6 +80,8 @@ whether or not the page is open. Nothing is written to disk by the server.
 
 ## Known limits
 
+- The visualizer needs WebGL 2 and a reasonably fast GPU. The Car Thing may not manage it; it
+  then shows "Visualizer not available" or runs slowly.
 - Not tested on a real Car Thing. Its browser version, and which events its dial and buttons send,
   are unconfirmed. Open the page with `?debug=1` there, press everything, and adjust
   `public/input.js`.

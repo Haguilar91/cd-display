@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { keyControl, createWheel, gestureControl, CONTROLS } from '../public/input.js';
+import { keyControl, createWheel, gestureControl, nextView, CONTROLS } from '../public/input.js';
 import { glyph, glyphs } from '../public/font.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -68,6 +68,9 @@ test('gestures: a swipe is never also a tap', () => {
     assert.equal(gestureControl(120, 10), 'swipeRight');
     assert.equal(gestureControl(3, 2), 'tap');
     assert.equal(gestureControl(40, 0), null);
+    assert.equal(gestureControl(10, -120), 'swipeUp');
+    assert.equal(gestureControl(10, 120), 'swipeDown');
+    assert.equal(gestureControl(90, 90), null);
 });
 
 test('dot font covers Latin accents and punctuation', () => {
@@ -76,4 +79,17 @@ test('dot font covers Latin accents and punctuation', () => {
     assert.equal(glyphs('Привет'), null);
     for (let code = 32; code < 127; code++)
         assert.equal(glyph(String.fromCharCode(code)).length, 10);
+});
+
+test('preset 2 switches between art and the visualizer', () => {
+    assert.deepEqual(CONTROLS.preset2, { action: 'view', view: 'art', alternate: 'viz' });
+    assert.equal(CONTROLS.swipeUp.action, 'preset');
+    const press = view => nextView(view, CONTROLS.preset2);
+    assert.deepEqual(['cd', 'lyrics', 'art', 'viz'].map(press), ['art', 'art', 'viz', 'art']);
+    assert.equal(nextView('viz', CONTROLS.preset1), 'cd');
+});
+
+test('visualizer files keep to old syntax and need no inline code', () => {
+    const viz = readFileSync(join(root, 'viz.js'), 'utf8');
+    assert.doesNotMatch(viz, /=>|\bconst |\blet |\beval\(/);
 });
