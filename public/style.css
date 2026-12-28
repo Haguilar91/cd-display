@@ -373,6 +373,8 @@ button.legend.amber::after { border-color: #8a6128; }
 }
 #ripkey svg { display: inline-block; width: 24px; height: 24px; margin-right: 10px; vertical-align: middle; fill: currentColor; }
 #ripkey span { vertical-align: middle; }
+#ripkey .i-back, #ripkey.back .i-disc { display: none; }
+#ripkey.back .i-back { display: inline-block; }
 #ripkey:active { transform: translateY(2px); border-bottom-width: 2px; }
 #ripkey:focus { outline: 2px solid #5ff2d6; outline-offset: -4px; }
 #ripkey.armed { color: #180d00; background: #ffb347; }

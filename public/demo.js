@@ -48,7 +48,7 @@ function cover() {
 }
 
 const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal', 'rip', 'ripplay', 'ripdone', 'ripfail',
-    'ripready', 'riparmed', 'ripdimmed', 'ripidle'];
+    'ripready', 'riparmed', 'ripdimmed', 'ripidle', 'riptrack'];
 
 function ripping(art) {
     return {
@@ -113,7 +113,7 @@ export function createDemo(name, onState) {
         Object.assign(s.track, { title: 'Track 04', artist: '', album: '', total: 12 });
         Object.assign(s, { isCd: true, titlesPending: true, muted: true, artVersion: null, artUrl: null,
             lyrics: { state: 'none', lines: [] } });
-    } else if (kind === 'ripplay') {
+    } else if (kind === 'ripplay' || kind === 'riptrack') {
         s.rip = ripping(art);
         refuse('busy');
     } else if (kind === 'idle' || kind === 'ripidle' || kind === 'rip' || kind === 'ripdone' || kind === 'ripfail') {

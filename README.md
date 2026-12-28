@@ -54,7 +54,7 @@ disc from its list). The stopped player stays shown until you switch source, so 
 | `?debug=1` | Overlay with raw key, wheel and pointer events and the action taken |
 | `?rotate=90` or `270` | For a 480x800 screen mounted upright |
 | `?view=cd`, `art`, `lyrics`, `viz` | Start in that view |
-| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `cd20`, `notitles`, `paused`, `stopped`, `noseek`, `idle`, `nosignal`, `rip`, `ripplay`, `ripdone`, `ripfail`, `ripready`, `riparmed`, `ripdimmed`, `ripidle` |
+| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `cd20`, `notitles`, `paused`, `stopped`, `noseek`, `idle`, `nosignal`, `rip`, `ripplay`, `ripdone`, `ripfail`, `ripready`, `riparmed`, `ripdimmed`, `ripidle`, `riptrack` |
 | `?vizscale=0.6` | Visualizer render size, 0.25 to 1; lowered automatically if frames are slow |
 | `?demo=1&t=90&overlay=volume` | Demo position in seconds; `overlay` is `volume` or `source` |
 
@@ -68,7 +68,9 @@ paused one. The back button picks another; that choice holds until the player cl
 While a CD is being ripped, an amber `RIP 05/12 42%` readout appears in every view and the VIEW
 button gains a RIP view: disc, stage, track, progress of the track and of the disc, time left
 (once there is enough data to measure), HDCD and a track calendar. With nothing playing it takes
-the screen by itself. There is no cancel control here.
+the screen by itself. There is no cancel control here. In the RIP view the key reads BACK TO PLAYER; it, the amber
+readout and VIEW all leave, and the view is not forced back for that rip. With no track, VIEW
+alternates between RIP and the idle screen.
 
 The state comes from `$XDG_RUNTIME_DIR/cd-mode/status.json`, written by the CD Mode GNOME
 extension. Without that file the service recognises the ripper's own `cdparanoia` and `ffmpeg`

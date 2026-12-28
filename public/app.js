@@ -1,5 +1,6 @@
 import { sevenSegment, dotLine, AMBER, TEAL } from './vfd.js';
-import { createInput, nextView, VIEWS } from './input.js';
+import { createInput, VIEWS } from './input.js';
+import { createRipNav } from './ripnav.js';
 import { createDemo } from './demo.js';
 import { glyphs } from './font.js';
 import { createVisualizerView } from './vizview.js';
@@ -18,14 +19,17 @@ const VOLUME_STEP = 0.04;
 let S = null; // last state from the server
 let connected = true;
 let anchor = { ms: 0, at: 0 };
-let view = savedView();
+const nav = createRipNav(savedView(), view => {
+    try {
+        localStorage.setItem('cd-display.view', view);
+    } catch (e) {
+        // storage may be unavailable
+    }
+});
 let demo = null;
 let stageScale = 1;
 let drag = null; // {trackId, ms} while the progress bar is being dragged
 let rip = null; // the service's rip status
-let held = null; // a finished rip kept on the RIP view until the next input
-let dismissed = ''; // id of a finished rip the user has already left
-let previousView = 'cd'; // where to go back to from the RIP view
 let pending = null; // shown from a started rip until its first status
 let pendingTimer = null;
 let starting = false;
@@ -40,7 +44,8 @@ function savedView() {
             value = null;
         }
     }
-    return VIEWS.indexOf(value) >= 0 ? value : 'cd';
+    // 'rip' may be asked for in the address, but is never remembered.
+    return VIEWS.indexOf(value) >= 0 || value === params.get('view') ? value : 'cd';
 }
 
 /* ---------- widgets ---------- */
@@ -161,7 +166,7 @@ function drawDisc() {
 
 const spin = { angle: 0, speed: 0, frame: 0, last: 0 };
 function wantSpin() {
-    return !reduced && connected && view === 'cd' && S && S.status === 'playing' ? 150 : 0;
+    return !reduced && connected && nav.view() === 'cd' && S && S.status === 'playing' ? 150 : 0;
 }
 function turnDisc(now) {
     const dt = Math.min(0.1, (now - spin.last) / 1000);
@@ -239,7 +244,8 @@ function showDrag() {
 
 function seek(trackId, ms) {
     ripKey.disarm();
-    leaveRip('seek');
+    if (nav.held())
+        leaveRip();
     if (!S || !S.track || S.track.id !== trackId)
         return;
     anchor = { ms, at: performance.now() };
@@ -327,7 +333,7 @@ const lyrics = (() => {
             height = 0;
         },
         follow(ms, fraction) {
-            if (view !== 'lyrics' || !nodes.length)
+            if (nav.view() !== 'lyrics' || !nodes.length)
                 return;
             if (!height)
                 height = $('lyrics-box').clientHeight;
@@ -389,44 +395,16 @@ function showArt() {
 
 const ripView = createRipView({ reduced, register: widget => { lines.push(widget); return widget; } });
 
-/** The rip there is something to say about, if any. */
-function shownRip() {
-    if (held)
-        return held;
-    if (pending && !(rip && rip.state === 'running'))
-        return pending;
-    return rip && !(rip.state !== 'running' && rip.id === dismissed) ? rip : null;
-}
-
 function setRip(next) {
-    const before = rip;
     rip = next || null;
     // Any news of a new rip replaces the placeholder.
     if (pending && rip && (rip.state === 'running' || rip.id !== pending.after))
         endPending();
-    if (rip && rip.state === 'running' && (!before || before.id !== rip.id)) {
-        held = null;
-        // A new rip takes the screen only when no music is playing.
-        if (view !== 'rip' && !(S && S.status === 'playing')) {
-            previousView = view;
-            view = 'rip';
-        }
-    } else if (rip && rip.state !== 'running' && rip.id !== dismissed && (view === 'rip' || !(S && S.track))) {
-        held = rip;
-    }
 }
 
 function endPending() {
     clearTimeout(pendingTimer);
     pending = null;
-}
-
-function openRip() {
-    if (!shownRip() || view === 'rip')
-        return;
-    previousView = view;
-    view = 'rip';
-    render();
 }
 
 function showMessage(text) {
@@ -436,9 +414,6 @@ function showMessage(text) {
 
 /** The service accepted the rip: show its view at once. */
 function started() {
-    held = null;
-    if (rip)
-        dismissed = rip.id;
     if (!(rip && rip.state === 'running')) {
         clearTimeout(pendingTimer);
         pending = {
@@ -452,7 +427,8 @@ function started() {
             render();
         }, PENDING_MS);
     }
-    openRip();
+    render(); // tells the navigation about the new rip
+    nav.open();
     render();
 }
 
@@ -482,7 +458,10 @@ const ripKey = createRipKey({
     control: () => (connected && S ? S.ripControl : null),
     running: ripRunning,
     start: startRip,
-    open: openRip,
+    open: () => {
+        nav.open();
+        render();
+    },
     message: showMessage,
     changed: () => renderRipKey(),
 });
@@ -491,10 +470,19 @@ function renderRipKey() {
     const control = connected && S ? S.ripControl : null;
     const key = $('ripkey');
     const running = ripRunning();
-    if (running || !control || !control.available || getComputedStyle(key).visibility === 'hidden')
+    const onRip = $('screen').getAttribute('data-screen') === 'rip';
+    if (onRip || running || !control || !control.available || getComputedStyle(key).visibility === 'hidden')
         ripKey.disarm();
-    key.hidden = !control;
+    // On the RIP view it is the way out, whether or not rips can be started from here.
+    key.hidden = !control && !onRip;
+    key.classList.toggle('back', onRip);
+    $('leg-rip').setAttribute('aria-label', onRip ? 'Back to the player' : 'Open the rip status');
     $('view-cd').classList.toggle('has-ripkey', Boolean(control));
+    if (onRip) {
+        key.classList.remove('armed', 'dim');
+        setText('ripkey-text', 'BACK TO PLAYER');
+        return;
+    }
     if (!control)
         return;
     key.classList.toggle('disc', control.disc || running);
@@ -503,17 +491,13 @@ function renderRipKey() {
     setText('ripkey-text', running ? 'RIP STATUS' : ripKey.armed() ? 'RIP? TAP AGAIN' : 'RIP CD');
 }
 
-/** Any input after a rip has ended leaves its view. True if that used up the input. */
-function leaveRip(action) {
-    if (!held)
-        return false;
-    dismissed = held.id;
-    held = null;
-    const onIt = $('screen').getAttribute('data-screen') === 'rip';
-    if (view === 'rip')
-        view = previousView;
+/** Leave the RIP view. */
+function leaveRip() {
+    nav.leave();
+    // The RIP CD key is near this one: a double tap must not arm it.
+    ripKey.rest();
+    lyrics.measure();
     render();
-    return onIt && action === 'view';
 }
 
 function calendar(total, number) {
@@ -534,12 +518,12 @@ function calendar(total, number) {
 
 function render() {
     const track = S && S.track;
-    const ripping = connected && S ? shownRip() : null;
-    if (view === 'rip' && S && !ripping)
-        view = previousView;
-    // With nothing to play, a rip is shown instead of NO DISC.
-    const screen = !connected ? 'signal' : !S ? 'blank' : ripping && (view === 'rip' || !track) ? 'rip' :
-        !track ? 'idle' : view;
+    if (connected && S)
+        nav.update(pending && !(rip && rip.state === 'running') ? pending : rip, Boolean(track), S.status === 'playing');
+    const ripping = connected && S ? nav.shown() : null;
+    const view = nav.view();
+    const screen = !connected ? 'signal' : !S ? 'blank' : view === 'rip' && ripping ? 'rip' :
+        !track ? 'idle' : view === 'rip' ? nav.previous() : view;
     $('screen').setAttribute('data-screen', screen);
 
     const status = connected && S ? S.status : 'none';
@@ -754,24 +738,22 @@ function sendVolume() {
 
 function dispatch(action) {
     ripKey.disarm();
-    if (leaveRip(action.action))
-        return;
+    // The next input after a rip has ended leaves its view.
+    if (nav.held()) {
+        leaveRip();
+        if (action.action === 'view' && !action.view)
+            return;
+    }
     if (action.action === 'preset') {
         visualizer.step(action.step);
     } else if (action.action === 'view') {
-        const next = action.view || nextView(view, Boolean(shownRip()));
-        if (next === 'rip') {
-            previousView = view;
-        } else {
-            try {
-                localStorage.setItem('cd-display.view', next);
-            } catch (e) {
-                // storage may be unavailable
-            }
-        }
-        view = next;
+        let now = action.view;
+        if (now)
+            nav.choose(now);
+        else
+            now = nav.cycle();
         lyrics.measure();
-        announce('VIEW', VIEW_NAMES[view]);
+        announce('VIEW', VIEW_NAMES[now] || 'PLAYER');
         render();
     } else if (action.action === 'volume') {
         dial.pending = Math.max(-0.5, Math.min(0.5, dial.pending + action.steps * VOLUME_STEP));
@@ -835,10 +817,20 @@ function start() {
     $('leg-rip').addEventListener('mousedown', event => event.preventDefault());
     $('leg-rip').addEventListener('click', () => {
         ripKey.disarm();
-        openRip();
+        if (nav.view() === 'rip') {
+            leaveRip();
+        } else {
+            nav.open();
+            render();
+        }
     });
     $('ripkey').addEventListener('mousedown', event => event.preventDefault());
-    $('ripkey').addEventListener('click', () => ripKey.tap());
+    $('ripkey').addEventListener('click', () => {
+        if ($('screen').getAttribute('data-screen') === 'rip')
+            leaveRip();
+        else
+            ripKey.tap();
+    });
     // A held Enter must not count as the second tap.
     $('ripkey').addEventListener('keydown', event => {
         if (event.repeat)

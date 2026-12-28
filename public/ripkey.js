@@ -2,6 +2,7 @@
 
 export const ARM_MS = 4000;
 const BOUNCE_MS = 250;
+const REST_MS = 600;
 
 export function ripRefusal(reason, control) {
     if (reason === 'no-extension')
@@ -26,6 +27,7 @@ export function createRipKey({ control, running, start, open, message, changed,
     let armed = false;
     let armedAt = 0;
     let timer = null;
+    let restUntil = 0;
 
     function disarm() {
         if (!armed)
@@ -38,6 +40,11 @@ export function createRipKey({ control, running, start, open, message, changed,
     return {
         disarm,
         armed: () => armed,
+        /** Ignore taps for a moment, after the key under the finger has changed. */
+        rest() {
+            disarm();
+            restUntil = clock() + REST_MS;
+        },
         tap() {
             if (running()) {
                 disarm();
@@ -45,7 +52,7 @@ export function createRipKey({ control, running, start, open, message, changed,
                 return;
             }
             const now = control();
-            if (!now)
+            if (!now || clock() < restUntil)
                 return;
             if (!now.available) {
                 disarm();
