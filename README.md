@@ -5,6 +5,16 @@ player is playing (Spotify, VLC including audio CDs, browsers), with cover art, 
 button control. It is designed for 800x480, to run in a desktop browser now and on a Spotify Car
 Thing later.
 
+![The CD view with the Car Thing style buttons around it](docs/images/player.png)
+
+| Album art | Synced lyrics |
+|---|---|
+| ![Album art view](docs/images/art.png) | ![Lyrics view, the current line lit](docs/images/lyrics.png) |
+| **Visualizer** | **CD ripping** |
+| ![Butterchurn visualizer view](docs/images/visualizer.png) | ![Rip progress for the track and the disc](docs/images/rip.png) |
+
+The pictures show the built-in demo (`?demo=cd`, `?demo=rip`); its album, cover and lyrics are invented.
+
 ## Requirements
 
 Node 26, `playerctl`, `wpctl` (PipeWire). For audio CDs, `cdparanoia`. For the visualizer,
