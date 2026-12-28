@@ -11,6 +11,7 @@ const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const rotate = params.get('rotate') === '90' ? 90 : params.get('rotate') === '270' ? 270 : 0;
 const frame = params.get('frame') === '1';
+const device = params.get('device') === '1'; // on the Car Thing: lighter drawing
 const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const reduced = Boolean(motion && motion.matches);
 const VIEW_NAMES = { cd: 'CD', art: 'ART', lyrics: 'LYRICS', viz: 'VISUALIZER', rip: 'RIP' };
@@ -172,6 +173,9 @@ function turnDisc(now) {
     const dt = Math.min(0.1, (now - spin.last) / 1000);
     spin.last = now;
     const target = wantSpin();
+    // On the device the disc does not coast on behind another view: one animation at a time.
+    if (device && nav.view() !== 'cd')
+        spin.speed = 0;
     spin.speed += (target - spin.speed) * Math.min(1, dt * 2.5);
     if (!target && spin.speed < 4) {
         spin.speed = 0;
@@ -361,7 +365,8 @@ const visualizer = createVisualizerView({
     host: $('viz'),
     reduced,
     demo: params.has('demo'),
-    scale: Number(params.get('vizscale')) || 0.6,
+    scale: Number(params.get('vizscale')) || (device ? 0.4 : 0.6),
+    fps: device ? 20 : 30,
     playing: () => Boolean(S && S.status === 'playing'),
 });
 
@@ -809,6 +814,8 @@ function debug(event, action) {
 function start() {
     if (frame)
         document.body.classList.add('frame');
+    if (device)
+        document.body.classList.add('device');
     const input = createInput({ dispatch, toStage, rotate, onRaw: params.get('debug') === '1' ? debug : undefined });
     input.listen($('stage'));
     document.querySelectorAll('[data-control]').forEach(b => input.bindButton(b, b.getAttribute('data-control')));

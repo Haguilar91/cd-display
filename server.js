@@ -17,6 +17,7 @@ const TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
+    '.woff2': 'font/woff2',
 };
 const HEADERS = {
     'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; object-src 'none'; " +
@@ -31,6 +32,9 @@ const HEADERS = {
 // It gets no network access at all; the main page hands it the audio.
 const VIZ_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src data:; " +
     "base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
+// The Car Thing's loader page (bridgething serves webapps there) may ask whether we are here.
+const DEVICE_ORIGIN = 'http://127.0.0.1:8891';
 
 export const allowedHost = (host, port) => host === `localhost:${port}` || host === `127.0.0.1:${port}`;
 
@@ -174,6 +178,11 @@ export function createServer({ app, audio = null, root = PUBLIC, heartbeat = 500
         if (req.method !== 'GET')
             return send(res, 405, 'method not allowed');
 
+        if (pathname === '/ping') {
+            // Says nothing but "running", and only that one origin may read it.
+            res.writeHead(204, { ...HEADERS, 'Access-Control-Allow-Origin': DEVICE_ORIGIN, Vary: 'Origin' });
+            return res.end();
+        }
         if (pathname === '/events') {
             res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8' });
             res.write('retry: 2000\n\n');

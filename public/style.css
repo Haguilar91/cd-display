@@ -1,9 +1,13 @@
+/* Bundled, as the Car Thing has no condensed font (see fonts/OFL.txt). */
+@font-face { font-family: "CD Condensed"; font-weight: 400; font-display: swap; src: url("fonts/roboto-condensed-regular.woff2") format("woff2"); }
+@font-face { font-family: "CD Condensed"; font-weight: 700; font-display: swap; src: url("fonts/roboto-condensed-bold.woff2") format("woff2"); }
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
 [hidden] { display: none !important; }
 
 html, body { height: 100%; overflow: hidden; background: #000; }
 body {
-    font-family: "Roboto Condensed", "Noto Sans Condensed", "DejaVu Sans Condensed", "Arial Narrow", sans-serif;
+    font-family: "CD Condensed", "Roboto Condensed", "Noto Sans Condensed", "DejaVu Sans Condensed", "Arial Narrow", sans-serif;
     color: #5ff2d6;
     font-size: 20px;
     -webkit-user-select: none;
@@ -70,6 +74,7 @@ body {
     color: rgba(95,242,214,0.08);
 }
 .legend.on { color: #5ff2d6; text-shadow: 0 0 6px rgba(95,242,214,0.6); }
+.legend .mark { width: 0.75em; height: 0.75em; fill: currentColor; }
 .legend.amber.on { color: #ffb347; text-shadow: 0 0 6px rgba(255,179,71,0.6); }
 #leg-level { margin-right: 0; margin-left: -12px; min-width: 40px; text-align: right; }
 /* The source legend is also a key: 44px to touch, with a thin outline. */
@@ -517,3 +522,8 @@ body.frame .controls { display: block; position: absolute; }
     border: 1px solid #2b7a6b;
     cursor: pointer;
 }
+
+/* On the Car Thing (?device=1): no glows, which are dear to repaint on its GPU. */
+body.device .legend.on, body.device #lyrics-lines p.d0 { text-shadow: none; }
+body.device .bar i.on, body.device #cd-calendar b.on, body.device #key-play.lamp::before,
+body.device #key-stop.lamp::before, body.device #seek.drag .bar i.on { box-shadow: none; }

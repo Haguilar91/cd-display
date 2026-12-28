@@ -6,7 +6,8 @@
     var SIZE = 1024;
     var BLEND = 2.7;
     var CYCLE_MS = 45000;
-    var FRAME_MS = 1000 / 30;
+    var FPS = Number((/[?&]fps=([0-9]+)/.exec(location.search) || [])[1]) || 30;
+    var FRAME_MS = 1000 / Math.min(30, Math.max(10, FPS));
     // Left out because they flash: in a headless test with a steady beat, their mean brightness
     // jumped by more than a fifth from one frame to the next, again and again.
     var EXCLUDE = [
@@ -143,7 +144,7 @@
         }
         // Lower the internal size when frames are slow.
         if (++frames >= 60) {
-            if ((now - since) / frames > 45 && scale > 0.3) {
+            if ((now - since) / frames > FRAME_MS * 1.35 && scale > 0.3) {
                 scale = Math.max(0.3, scale * 0.8);
                 resize();
                 visualizer.setRendererSize(canvas.width, canvas.height);

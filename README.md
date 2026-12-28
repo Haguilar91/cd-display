@@ -111,6 +111,47 @@ It follows the whole output, so other sounds move the picture too.
 The visualizer page `viz.html` runs in a frame and is the only page allowed to compile code
 (`unsafe-eval`, needed by the presets); it has no network access of its own.
 
+## On a Spotify Car Thing
+
+For a Car Thing running [bridgething](https://github.com/JoeyEamigh/bridgething), on a USB cable
+to this PC.
+
+    node server.js             # the service (restart it if it was started before this version)
+    node carthing/install.js   # once, and after changes to carthing/app/
+    node carthing/link.js      # leave running while you use the display
+
+`link.js` waits for the device, keeps a reverse SSH tunnel up and reconnects after an unplug.
+Through it the device's `localhost:8790` is this PC's service, which still listens on 127.0.0.1
+only. The webapp shows `CONNECT TO PC` until the service answers, then goes to it. Changes to the
+page itself need no reinstall.
+
+| Command | Effect |
+|---|---|
+| `node carthing/install.js --zip` | Writes a zip to install from the companion app |
+| `node carthing/install.js --dry-run` | Shows what would be run; contacts nothing |
+| `node carthing/install.js --remove` | Removes this webapp, and only it |
+| `--forget-key` (install or link) | Accept a new SSH key, after flashing the device again |
+| `SUPERBIRD_HOST=...` | The device's name or address, if not `bridgething.local` |
+
+Both scripts contact only addresses in 10.42.1.0/24, the Car Thing's USB network. They ignore
+your SSH configuration and keys, forward nothing else, and keep the device's host key in
+`$XDG_STATE_HOME/cd-display` (normally `~/.local/state`). bridgething's root login has an empty
+password: anyone with the cable can enter the device, and while the tunnel is up the device can
+reach this service (its player, volume and rip controls).
+
+Five quick presses of the small top button (M) return to bridgething's launcher, so change view
+at an easier pace. On the device the page drops its glow effects and draws the visualizer smaller
+and at 20 frames a second.
+
+**Tried on a device** (by hand, with a tunnel made by `ssh -R`): the page loads through the
+tunnel, and the CD view runs at 60 frames a second. **Not yet tried on hardware:** `link.js`,
+`install.js` and the waiting screen, installing from a zip, the buttons, dial and touch, the
+visualizer's speed, pairing prompts while the display is open, and what happens if the device
+reloads the page while the cable is out (switching to the launcher and back should recover).
+
+The interface font is a subset of Roboto Condensed, under the SIL Open Font License
+(`public/fonts/OFL.txt`).
+
 ## What is sent online
 
 - **MusicBrainz**, audio CDs: the disc ID computed from the track layout. If MusicBrainz cannot be
@@ -140,10 +181,7 @@ The CD's track list is read with the kernel's ioctls (`lib/toc.py`, using `/usr/
 
 - The visualizer needs WebGL 2 and a reasonably fast GPU. The Car Thing may not manage it; it
   then shows "Visualizer not available" or runs slowly.
-- Not tested on a real Car Thing. Its browser version, and which events its dial and buttons send,
-  are unconfirmed. Open the page with `?debug=1` there, press everything, and adjust
-  `public/input.js`.
-- The page is served to this computer only, so the Car Thing will need its own way to reach it.
+- On a real Car Thing only part of this has been tried: see below.
 - A CD with a data track may not be recognised by MusicBrainz. Box sets may show the box cover.
 - If the kernel cannot give the track list, `cdparanoia` reads it, which uses the drive while the
   player is using it.

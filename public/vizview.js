@@ -2,7 +2,7 @@
 
 const FRAME = 2048; // 1024 left samples then 1024 right, unsigned, 128 is silence
 
-export function createVisualizerView({ host, reduced, demo, scale, playing }) {
+export function createVisualizerView({ host, reduced, demo, scale, fps = 30, playing }) {
     const $ = id => document.getElementById(id);
     let active = false;
     let started = false;
@@ -111,7 +111,7 @@ export function createVisualizerView({ host, reduced, demo, scale, playing }) {
         frame.title = 'Visualizer';
         frame.tabIndex = -1;
         frame.setAttribute('scrolling', 'no');
-        frame.src = `viz.html?scale=${scale}`;
+        frame.src = `viz.html?scale=${scale}&fps=${fps}`;
         host.insertBefore(frame, host.firstChild);
         watchdog = setTimeout(unavailable, 8000);
     }

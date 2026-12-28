@@ -79,6 +79,14 @@ test('HTTP behaviour', async t => {
     assert.match(page.headers['content-security-policy'], /default-src 'self'/);
     assert.equal((await request(port, { headers: { host: 'evil.example' } })).status, 403);
     assert.equal((await request(port, { path: '/art', headers: { host } })).status, 404);
+    const ping = await request(port, { path: '/ping', headers: { host, origin: 'http://127.0.0.1:8891' } });
+    assert.equal(ping.status, 204);
+    assert.equal(ping.headers['access-control-allow-origin'], 'http://127.0.0.1:8891');
+    assert.equal((await request(port, { path: '/ping', headers: { host: 'evil.example' } })).status, 403);
+    assert.equal(page.headers['access-control-allow-origin'], undefined);
+    const font = await request(port, { path: '/fonts/roboto-condensed-regular.woff2', headers: { host } });
+    assert.equal(font.status, 200);
+    assert.equal(font.headers['content-type'], 'font/woff2');
     assert.match((await request(port, { path: '/events', headers: { host } })).text, /event: state/);
 
     assert.equal((await post('{"action":"next"}')).status, 200);

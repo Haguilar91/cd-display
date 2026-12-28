@@ -1,0 +1,17 @@
+{
+  "id": "01a2bb0a-9b10-7a5d-abd0-02c6c6da89be",
+  "name": "CD Display",
+  "version": "0.1.0",
+  "description": "A 90s CD player face for the music playing on your PC, over USB.",
+  "icon": "icon.svg",
+  "config": [],
+  "permissions": [],
+  "overlays": {
+    "notifications": false,
+    "call": false,
+    "pairing": true,
+    "connection": false,
+    "volume": false,
+    "voice": false
+  }
+}
