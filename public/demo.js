@@ -47,7 +47,7 @@ function cover() {
     return c.toDataURL('image/png');
 }
 
-const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'notitles', 'idle', 'nosignal'];
+const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal'];
 
 export function createDemo(name, onState) {
     const kind = NAMES.indexOf(name) >= 0 ? name : '1';
@@ -55,7 +55,7 @@ export function createDemo(name, onState) {
     const sources = [{ id: 'spotify', label: 'SPOTIFY' }, { id: 'vlc', label: 'VLC' }];
     const s = {
         status: 'playing',
-        source: sources[kind === 'cd' || kind === 'notitles' ? 1 : 0],
+        source: sources[kind.indexOf('cd') === 0 || kind === 'notitles' ? 1 : 0],
         sources,
         track: {
             id: kind, title: 'Glasswing Over Harbour Nine', artist: 'Marlowe Vantick',
@@ -68,6 +68,7 @@ export function createDemo(name, onState) {
         volume: 0.62,
         muted: false,
         isCd: false,
+        canSeek: true,
     };
     if (kind === 'long') {
         s.track.title = 'Der lange Weg zurück über die schlafenden Straßen – “Ñandú” (Épilogue pour un phare éteint, versão ao vivo)';
@@ -83,9 +84,18 @@ export function createDemo(name, onState) {
         s.lyrics = { state: 'none', lines: [] };
     } else if (kind === 'instrumental') {
         s.lyrics = { state: 'instrumental', lines: [] };
-    } else if (kind === 'cd') {
+    } else if (kind === 'cd' || kind === 'cd20') {
         s.isCd = true;
-        s.track.total = 12;
+        s.track.total = kind === 'cd' ? 12 : 20;
+        if (kind === 'cd20')
+            s.track.number = 17;
+    } else if (kind === 'paused') {
+        s.status = 'paused';
+    } else if (kind === 'stopped') {
+        s.status = 'stopped';
+        s.positionMs = 0;
+    } else if (kind === 'noseek') {
+        s.canSeek = false;
     } else if (kind === 'notitles') {
         Object.assign(s.track, { title: 'Track 04', artist: '', album: '', total: 12 });
         Object.assign(s, { isCd: true, titlesPending: true, muted: true, artVersion: null, artUrl: null,
@@ -119,6 +129,15 @@ export function createDemo(name, onState) {
                 s.volume = Math.min(1, Math.max(0, s.volume + cmd.delta));
             } else if (s.track && cmd.action === 'playpause') {
                 s.status = s.status === 'playing' ? 'paused' : 'playing';
+            } else if (s.track && cmd.action === 'stop') {
+                s.status = 'stopped';
+                s.positionMs = 0;
+            } else if (s.track && cmd.action === 'seek') {
+                if (cmd.trackId === s.track.id) {
+                    s.positionMs = cmd.positionMs;
+                    if (s.status === 'stopped' && cmd.positionMs > 1000)
+                        s.status = 'paused';
+                }
             } else if (cmd.action === 'source' && s.sources.length) {
                 s.source = s.sources[(s.sources.findIndex(x => x.id === s.source.id) + 1) % s.sources.length];
             } else if (s.track) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { keyControl, createWheel, gestureControl, nextView, CONTROLS } from '../public/input.js';
+import { keyControl, createWheel, gestureControl, nextView, seekFraction, CONTROLS } from '../public/input.js';
 import { glyph, glyphs } from '../public/font.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -81,12 +81,23 @@ test('dot font covers Latin accents and punctuation', () => {
         assert.equal(glyph(String.fromCharCode(code)).length, 10);
 });
 
-test('preset 2 switches between art and the visualizer', () => {
-    assert.deepEqual(CONTROLS.preset2, { action: 'view', view: 'art', alternate: 'viz' });
+test('the physical buttons: transport, view cycle and source', () => {
+    const actions = ['preset1', 'preset2', 'preset3', 'preset4', 'top', 'back', 'dialPress', 'dialUp']
+        .map(name => CONTROLS[name].action);
+    assert.deepEqual(actions, ['back', 'playpause', 'stop', 'next', 'view', 'source', 'playpause', 'volume']);
+    assert.deepEqual(['cd', 'art', 'lyrics', 'viz'].map(nextView), ['art', 'lyrics', 'viz', 'cd']);
+    assert.equal(CONTROLS.tap, undefined);
     assert.equal(CONTROLS.swipeUp.action, 'preset');
-    const press = view => nextView(view, CONTROLS.preset2);
-    assert.deepEqual(['cd', 'lyrics', 'art', 'viz'].map(press), ['art', 'art', 'viz', 'art']);
-    assert.equal(nextView('viz', CONTROLS.preset1), 'cd');
+});
+
+test('a progress bar position follows the page rotation', () => {
+    const box = { left: 100, top: 50, width: 400, height: 40 };
+    assert.equal(seekFraction({ clientX: 200, clientY: 60 }, box, 0), 0.25);
+    assert.equal(seekFraction({ clientX: 900, clientY: 60 }, box, 0), 1);
+    assert.equal(seekFraction({ clientX: 0, clientY: 60 }, box, 0), 0);
+    const tall = { left: 0, top: 100, width: 40, height: 400 };
+    assert.equal(seekFraction({ clientX: 5, clientY: 200 }, tall, 90), 0.25);
+    assert.equal(seekFraction({ clientX: 5, clientY: 200 }, tall, 270), 0.75);
 });
 
 test('visualizer files keep to old syntax and need no inline code', () => {

@@ -1,27 +1,42 @@
 // The only place that maps physical input to actions.
 
-/** Car Thing controls and what each does. */
+/** Car Thing controls (and the on-screen keys) and what each does. */
 export const CONTROLS = {
     dialUp: { action: 'volume', steps: 1 },
     dialDown: { action: 'volume', steps: -1 },
     dialPress: { action: 'playpause' },
-    back: { action: 'back' },
-    preset1: { action: 'view', view: 'cd' },
-    preset2: { action: 'view', view: 'art', alternate: 'viz' }, // pressing again switches
-    preset3: { action: 'view', view: 'lyrics' },
+    preset1: { action: 'back' }, // previous: restarts the song first
+    preset2: { action: 'playpause' },
+    preset3: { action: 'stop' },
     preset4: { action: 'next' },
-    top: { action: 'source' },
-    tap: { action: 'playpause' },
+    top: { action: 'view' },
+    back: { action: 'source' },
     swipeLeft: { action: 'next' },
     swipeRight: { action: 'previous' },
     swipeUp: { action: 'preset', step: 1 }, // visualizer only
     swipeDown: { action: 'preset', step: -1 },
 };
 
-/** Which view a preset leads to; a preset with an alternate switches between the two. */
-export function nextView(current, action) {
-    return action.alternate && current === action.view ? action.alternate : action.view;
+export const VIEWS = ['cd', 'art', 'lyrics', 'viz'];
+
+export function nextView(current) {
+    return VIEWS[(VIEWS.indexOf(current) + 1) % VIEWS.length];
 }
+
+/** How far along a progress bar a pointer is, 0 to 1, also when the page is rotated. */
+export function seekFraction(event, box, rotate) {
+    let f;
+    if (rotate === 90)
+        f = (event.clientY - box.top) / box.height;
+    else if (rotate === 270)
+        f = (box.top + box.height - event.clientY) / box.height;
+    else
+        f = (event.clientX - box.left) / box.width;
+    return Math.min(1, Math.max(0, f || 0));
+}
+
+// Progress bar keys. None of them is a Car Thing key, so those keep their meaning.
+const SEEK_KEYS = { ArrowLeft: -5000, ArrowRight: 5000, PageDown: -30000, PageUp: 30000, Home: -Infinity, End: Infinity };
 
 const KEYS = {
     ArrowUp: 'dialUp', ArrowDown: 'dialDown', Enter: 'dialPress', Escape: 'back',
@@ -70,7 +85,7 @@ export function createWheel() {
     };
 }
 
-/** A tap or a swipe (stage pixels), never both. */
+/** A tap or a swipe (stage pixels), never both. A tap on empty screen does nothing. */
 export function gestureControl(dx, dy) {
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5)
         return dx < 0 ? 'swipeLeft' : 'swipeRight';
@@ -83,7 +98,7 @@ export function gestureControl(dx, dy) {
  * Listen for keys, wheel and touch. dispatch(action) acts; onRaw gets debug lines;
  * toStage(dx, dy) converts a screen movement into stage coordinates.
  */
-export function createInput({ dispatch, onRaw = () => {}, toStage }) {
+export function createInput({ dispatch, onRaw = () => {}, toStage, rotate = 0 }) {
     const wheel = createWheel();
 
     function press(control, raw) {
@@ -121,7 +136,7 @@ export function createInput({ dispatch, onRaw = () => {}, toStage }) {
 
         let start = null;
         screen.addEventListener('pointerdown', event => {
-            if (event.button !== 0 || !event.isPrimary || (event.target.closest && event.target.closest('button')))
+            if (event.button !== 0 || !event.isPrimary || (event.target.closest && event.target.closest('button, [role="slider"]')))
                 return;
             start = { x: event.clientX, y: event.clientY, id: event.pointerId };
             if (screen.setPointerCapture)
@@ -190,5 +205,52 @@ export function createInput({ dispatch, onRaw = () => {}, toStage }) {
         button.addEventListener('click', event => press(control, event));
     }
 
-    return { listen, bindButton, bindDial };
+    /**
+     * The progress bar. Drag previews, release seeks once, cancel does nothing.
+     * slider: {begin() -> false to refuse, preview(fraction), commit(fraction), cancel(), nudge(ms)}
+     */
+    function bindSeek(element, slider) {
+        let pointer = null;
+        const at = event => seekFraction(event, element.getBoundingClientRect(), rotate);
+        element.addEventListener('pointerdown', event => {
+            event.stopPropagation(); // never also a swipe
+            if (event.button !== 0 || !event.isPrimary || pointer !== null || !slider.begin())
+                return;
+            event.preventDefault();
+            pointer = event.pointerId;
+            element.setPointerCapture(pointer);
+            slider.preview(at(event));
+            onRaw(event, null);
+        });
+        element.addEventListener('pointermove', event => {
+            if (event.pointerId === pointer)
+                slider.preview(at(event));
+        });
+        element.addEventListener('pointerup', event => {
+            if (event.pointerId !== pointer)
+                return;
+            pointer = null;
+            onRaw(event, { action: 'seek' });
+            slider.commit(at(event));
+        });
+        const cancel = event => {
+            if (event.pointerId !== pointer)
+                return;
+            pointer = null;
+            slider.cancel();
+        };
+        element.addEventListener('pointercancel', cancel);
+        element.addEventListener('lostpointercapture', cancel);
+        element.addEventListener('keydown', event => {
+            if (event.ctrlKey || event.altKey || event.metaKey ||
+                !Object.prototype.hasOwnProperty.call(SEEK_KEYS, event.key))
+                return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!event.repeat)
+                slider.nudge(SEEK_KEYS[event.key]);
+        });
+    }
+
+    return { listen, bindButton, bindDial, bindSeek };
 }

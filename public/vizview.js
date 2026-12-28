@@ -16,7 +16,8 @@ export function createVisualizerView({ host, reduced, demo, scale, playing }) {
     let trackId = null;
     let clock = 0;
 
-    function message(text, hint) {
+    function message(text, hint, startable) {
+        $('viz-start').disabled = !startable;
         $('viz-message').hidden = !text;
         $('viz-message-text').textContent = text || '';
         $('viz-message-hint').textContent = hint || '';
@@ -101,7 +102,7 @@ export function createVisualizerView({ host, reduced, demo, scale, playing }) {
 
     function unavailable() {
         close();
-        message('VISUALIZER NOT AVAILABLE', 'Press 2 or the button below for the cover art');
+        message('VISUALIZER NOT AVAILABLE', 'Press M for the next view, or the button below for the cover art');
     }
 
     function open() {
@@ -157,7 +158,7 @@ export function createVisualizerView({ host, reduced, demo, scale, playing }) {
                 started = false;
                 message('');
             } else if (reduced) {
-                message('MOTION IS REDUCED', 'MilkDrop pictures move and can flash. Press 2 again to start.');
+                message('MOTION IS REDUCED', 'MilkDrop pictures move and can flash. Tap here to start.', true);
             } else {
                 begin();
             }

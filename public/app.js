@@ -1,5 +1,5 @@
 import { sevenSegment, dotLine, AMBER, TEAL } from './vfd.js';
-import { createInput, nextView } from './input.js';
+import { createInput, nextView, VIEWS } from './input.js';
 import { createDemo } from './demo.js';
 import { glyphs } from './font.js';
 import { createVisualizerView } from './vizview.js';
@@ -10,7 +10,7 @@ const rotate = params.get('rotate') === '90' ? 90 : params.get('rotate') === '27
 const frame = params.get('frame') === '1';
 const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const reduced = Boolean(motion && motion.matches);
-const VIEWS = ['cd', 'art', 'lyrics', 'viz'];
+const VIEW_NAMES = { cd: 'CD', art: 'ART', lyrics: 'LYRICS', viz: 'VISUALIZER' };
 const VOLUME_STEP = 0.04;
 
 let S = null; // last state from the server
@@ -19,6 +19,7 @@ let anchor = { ms: 0, at: 0 };
 let view = savedView();
 let demo = null;
 let stageScale = 1;
+let drag = null; // {trackId, ms} while the progress bar is being dragged
 
 function savedView() {
     let value = params.get('view');
@@ -57,11 +58,9 @@ const widgets = {
 const digits = {
     track: sevenSegment($('cd-track'), 100),
     cdTime: sevenSegment($('cd-time'), 60),
-    artTime: sevenSegment($('art-time'), 72),
-    artLength: sevenSegment($('art-length'), 32),
-    lyricsTime: sevenSegment($('lyrics-time'), 30),
-    vizTrack: sevenSegment($('viz-track'), 34),
-    vizTime: sevenSegment($('viz-time'), 34),
+    elapsed: sevenSegment($('t-elapsed'), 22),
+    total: sevenSegment($('t-total'), 22),
+    vizTrack: sevenSegment($('viz-track'), 24),
 };
 
 function segments(id, count) {
@@ -81,8 +80,7 @@ function segments(id, count) {
         list.forEach((el, i) => el.classList.toggle('on', i < next));
     };
 }
-const cdProgress = segments('cd-progress', 32);
-const artProgress = segments('art-progress', 28);
+const progress = segments('seek-bar', 40);
 const volumeBar = segments('volume-bar', 25);
 
 /* ---------- disc ---------- */
@@ -199,21 +197,73 @@ function clock(ms) {
     return `${m < 10 ? '0' : ''}${Math.min(m, 999)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
 }
 
+function seekable() {
+    return Boolean(connected && S && S.track && S.track.durationMs && S.canSeek !== false);
+}
+
 function tick() {
     const track = S && S.track;
     const ms = position();
     const length = track ? track.durationMs : 0;
-    const time = track ? clock(ms) : '--:--';
+    // While dragging, the displays show where the release would go.
+    const shown = drag ? drag.ms : ms;
+    const time = track ? clock(shown) : '--:--';
     digits.cdTime.set(time);
-    digits.artTime.set(time);
-    digits.lyricsTime.set(time);
-    digits.vizTime.set(time);
-    digits.artLength.set(length ? clock(length) : '--:--');
-    const fraction = length ? ms / length : 0;
-    cdProgress(fraction);
-    artProgress(fraction);
-    lyrics.follow(ms, fraction);
+    digits.elapsed.set(time);
+    digits.total.set(length ? clock(length) : '--:--');
+    progress(length ? shown / length : 0);
+    const slider = $('seek');
+    slider.setAttribute('aria-valuemax', String(Math.round(length / 1000)));
+    slider.setAttribute('aria-valuenow', String(Math.round(shown / 1000)));
+    slider.setAttribute('aria-valuetext', length ? `${time} of ${clock(length)}` : 'unknown');
+    lyrics.follow(ms, length ? ms / length : 0);
 }
+
+/* ---------- progress bar ---------- */
+
+function showDrag() {
+    $('seek').classList.toggle('drag', Boolean(drag));
+    $('t-elapsed').classList.toggle('drag', Boolean(drag));
+    tick();
+}
+
+function seek(trackId, ms) {
+    if (!S || !S.track || S.track.id !== trackId)
+        return;
+    anchor = { ms, at: performance.now() };
+    post({ action: 'seek', positionMs: Math.round(ms), trackId });
+    tick();
+}
+
+const slider = {
+    begin() {
+        if (!seekable())
+            return false;
+        drag = { trackId: S.track.id, ms: position() };
+        return true;
+    },
+    preview(fraction) {
+        if (!drag)
+            return;
+        drag.ms = fraction * S.track.durationMs;
+        showDrag();
+    },
+    commit(fraction) {
+        const held = drag;
+        drag = null;
+        if (held && seekable() && S.track.id === held.trackId)
+            seek(held.trackId, fraction * S.track.durationMs);
+        showDrag();
+    },
+    cancel() {
+        drag = null;
+        showDrag();
+    },
+    nudge(by) {
+        if (seekable())
+            seek(S.track.id, Math.min(S.track.durationMs, Math.max(0, position() + by)));
+    },
+};
 
 /* ---------- lyrics ---------- */
 
@@ -328,6 +378,7 @@ function showArt() {
 function calendar(total, number) {
     const host = $('cd-calendar');
     const count = total && total <= 20 ? total : 0;
+    $('cd-info').classList.toggle('no-calendar', !count);
     if (host.childElementCount !== count) {
         host.textContent = '';
         for (let i = 1; i <= count; i++) {
@@ -350,16 +401,31 @@ function render() {
     lit('leg-pause', status === 'paused');
     lit('leg-cd', connected && S && S.isCd);
     lit('leg-stop', status === 'stopped');
+    const usable = Boolean(connected && S && S.source);
+    ['key-prev', 'key-play', 'key-stop', 'key-next'].forEach(id => { $(id).disabled = !usable; });
+    $('key-play').classList.toggle('playing', status === 'playing');
+    $('key-play').classList.toggle('lamp', status === 'playing');
+    $('key-play').setAttribute('aria-label', status === 'playing' ? 'Pause' : 'Play');
+    $('key-stop').classList.toggle('lamp', status === 'stopped');
+    // A drag does not survive the track it started on.
+    if (drag && (!seekable() || S.track.id !== drag.trackId)) {
+        drag = null;
+        $('seek').classList.remove('drag');
+        $('t-elapsed').classList.remove('drag');
+    }
+    $('seek').classList.toggle('dim', !seekable());
+    $('seek').setAttribute('aria-disabled', String(!seekable()));
     $('leg-titles').hidden = !(connected && S && S.titlesPending);
-    setText('leg-source', connected && S && S.source ? S.source.label : '');
+    const label = connected && S && S.source ? S.source.label : '';
+    setText('leg-source', label);
+    $('leg-source').hidden = !label;
+    $('leg-source').setAttribute('aria-label', `Source ${label}. Switch source`);
     const volume = connected && S && typeof S.volume === 'number' ? Math.round(S.volume * 100) : null;
     lit('leg-vol', volume !== null);
     setText('leg-level', volume === null ? '' : String(volume));
     $('leg-mute').hidden = !(connected && S && S.muted);
     if (frame)
         $('dial').classList.toggle('playing', status === 'playing');
-    const shownView = view === 'viz' ? 'art' : view; // preset 2 covers both
-    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === shownView)));
     if (frame)
         $('dial').setAttribute('aria-pressed', String(status === 'playing'));
 
@@ -419,11 +485,15 @@ function showVolume() {
     flash('volume', 1500);
 }
 
-function showSource() {
-    if (!S || !S.source)
-        return;
+function announce(caption, text) {
+    setText('source-caption', caption);
     flash('source', 1500);
-    widgets.source.set(S.source.label);
+    widgets.source.set(text);
+}
+
+function showSource() {
+    if (S && S.source)
+        announce('SOURCE', S.source.label);
 }
 
 /* ---------- state ---------- */
@@ -525,16 +595,14 @@ function dispatch(action) {
     if (action.action === 'preset') {
         visualizer.step(action.step);
     } else if (action.action === 'view') {
-        // With reduced motion, a second press starts the visualizer instead of leaving.
-        if (view === action.alternate && visualizer.start())
-            return;
-        view = nextView(view, action);
+        view = action.view || nextView(view);
         try {
             localStorage.setItem('cd-display.view', view);
         } catch (e) {
             // storage may be unavailable
         }
         lyrics.measure();
+        announce('VIEW', VIEW_NAMES[view]);
         render();
     } else if (action.action === 'volume') {
         dial.pending = Math.max(-0.5, Math.min(0.5, dial.pending + action.steps * VOLUME_STEP));
@@ -590,12 +658,13 @@ function debug(event, action) {
 function start() {
     if (frame)
         document.body.classList.add('frame');
-    const input = createInput({ dispatch, toStage, onRaw: params.get('debug') === '1' ? debug : undefined });
+    const input = createInput({ dispatch, toStage, rotate, onRaw: params.get('debug') === '1' ? debug : undefined });
     input.listen($('stage'));
-    if (frame) {
-        document.querySelectorAll('[data-control]').forEach(b => input.bindButton(b, b.getAttribute('data-control')));
+    document.querySelectorAll('[data-control]').forEach(b => input.bindButton(b, b.getAttribute('data-control')));
+    input.bindButton($('leg-source'), 'back'); // the same as the Car Thing's back button
+    input.bindSeek($('seek'), slider);
+    if (frame)
         input.bindDial($('dial'));
-    }
     $('debug').hidden = params.get('debug') !== '1';
     drawDisc();
     layout();
@@ -607,6 +676,7 @@ function start() {
     setInterval(tick, 200);
     document.addEventListener('visibilitychange', render);
     $('viz-art').addEventListener('click', () => dispatch({ action: 'view', view: 'art' }));
+    $('viz-start').addEventListener('click', () => visualizer.start());
 
     if (params.has('demo')) {
         demo = createDemo(params.get('demo'), apply);

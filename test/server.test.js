@@ -31,7 +31,9 @@ test('command validation', () => {
     assert.deepEqual(validateCommand({ action: 'volume', delta: 0.05 }), { action: 'volume', delta: 0.05 });
     assert.deepEqual(validateCommand({ action: 'source' }), { action: 'source' });
     assert.deepEqual(validateCommand({ action: 'source', id: 'vlc' }), { action: 'source', id: 'vlc' });
-    for (const bad of [null, [], 'next', {}, { action: 'seek' }, { action: 'volume' }, { action: 'volume', delta: '1' },
+    for (const bad of [null, [], 'next', {}, { action: 'seek' }, { action: 'seek', positionMs: -1, trackId: 'a' }, { action: 'seek', positionMs: '5', trackId: 'a' },
+        { action: 'seek', positionMs: 5 }, { action: 'seek', positionMs: 5, trackId: '' }, { action: 'stop', x: 1 },
+        { action: 'volume' }, { action: 'volume', delta: '1' },
         { action: 'next', extra: 1 }, { action: 'source', id: 5 }, { action: '__proto__' }])
         assert.equal(validateCommand(bad), null);
 });

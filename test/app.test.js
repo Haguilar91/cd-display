@@ -69,7 +69,7 @@ test('back restarts after three seconds, otherwise goes to the previous track', 
     await app.command({ action: 'back' });
     now += 1500;
     await app.command({ action: 'back' });
-    assert.deepEqual(calls, ['-p spotify previous', '-p spotify position 0']);
+    assert.deepEqual(calls.filter(c => c.indexOf('-p ') === 0), ['-p spotify previous', '-p spotify position 0']);
 });
 
 test('source cycling', async () => {

@@ -22,18 +22,29 @@ The server listens on 127.0.0.1 only. It does not start at login.
 
 ## Controls
 
+Along the bottom of every view: PREVIOUS, PLAY/PAUSE, STOP, NEXT and the progress bar.
+
 | Car Thing control | In the browser | Action |
 |---|---|---|
+| Preset 1 | `1` | Previous (restarts the song after 3 s) |
+| Preset 2 | `2` | Play / pause |
+| Preset 3 | `3` | Stop |
+| Preset 4 | `4` | Next track |
+| Small top button | `M` | Change view: CD, Art, Lyrics, Visualizer (remembered) |
+| Back | Esc | Switch source (also: tap the source name at the top) |
 | Turn dial | Mouse wheel (either axis), Up / Down | System volume (0 to 100%) |
 | Press dial | Enter | Play / pause |
-| Back | Esc | Restart the song after 3 s, otherwise previous track |
-| Preset 1 / 3 | `1` / `3` | CD / Lyrics view (remembered) |
-| Preset 2 | `2` | Art view; press again to switch between art and visualizer |
-| Preset 4 | `4` | Next track |
-| Small top button | `M` | Switch source |
-| Touch | Click, drag | Tap: play/pause. Swipe left: next. Swipe right: previous. In the visualizer, swipe up or down: other preset |
+| Touch | Click, drag | Swipe left: next. Swipe right: previous. In the visualizer, swipe up or down: other preset |
 
-Wheel up or right turns the volume up. All input mapping is in `public/input.js`.
+Wheel up or right turns the volume up. Tapping an empty part of the screen does nothing. All
+input mapping is in `public/input.js`.
+
+**Progress bar.** Tap or drag to seek; the target time shows while dragging and one seek is sent on
+release. With the bar focused (Tab), Left / Right move 5 s, Page Up / Down 30 s, Home / End go to
+the ends. It is dimmed when the length is unknown or the player cannot seek.
+
+**Stop** pauses and goes back to the start of the track (`playerctl stop` would make VLC drop the
+disc from its list). The stopped player stays shown until you switch source, so Play resumes it.
 
 ## Page options
 
@@ -43,14 +54,14 @@ Wheel up or right turns the volume up. All input mapping is in `public/input.js`
 | `?debug=1` | Overlay with raw key, wheel and pointer events and the action taken |
 | `?rotate=90` or `270` | For a 480x800 screen mounted upright |
 | `?view=cd`, `art`, `lyrics`, `viz` | Start in that view |
-| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `notitles`, `idle`, `nosignal` |
+| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `cd20`, `notitles`, `paused`, `stopped`, `noseek`, `idle`, `nosignal` |
 | `?vizscale=0.6` | Visualizer render size, 0.25 to 1; lowered automatically if frames are slow |
 | `?demo=1&t=90&overlay=volume` | Demo position in seconds; `overlay` is `volume` or `source` |
 
 ## What is shown
 
 The source shown is the player that most recently started playing, else the most recently active
-paused one. `M` picks another; that choice holds until the player closes.
+paused one. The back button picks another; that choice holds until the player closes.
 
 ## Visualizer
 
@@ -58,7 +69,7 @@ MilkDrop visuals (Butterchurn) driven by what the computer is playing.
 
 **The pictures move fast and can flash.** Do not use it if flashing images affect you. Four presets
 that flashed hard in a test are left out, but that test used synthetic sound and cannot promise the
-rest never flash. With "reduce motion" set, it waits for a second press of `2` before starting.
+rest never flash. With "reduce motion" set, it waits for a tap on the notice before starting.
 
 It listens only to the monitor of the default output (never a microphone), only while a page is
 showing the visualizer, and checks that the capture really is on a monitor before using it. The

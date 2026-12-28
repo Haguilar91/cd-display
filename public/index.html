@@ -11,15 +11,16 @@
 <body>
 <div id="device">
   <div class="controls presets">
-    <button type="button" data-control="preset1" data-view="cd" aria-label="Preset 1: CD view">1</button>
-    <button type="button" data-control="preset2" data-view="art" aria-label="Preset 2: art view or visualizer">2</button>
-    <button type="button" data-control="preset3" data-view="lyrics" aria-label="Preset 3: lyrics view">3</button>
-    <button type="button" data-control="preset4" aria-label="Preset 4: next track">4</button>
-    <button type="button" class="small" data-control="top" aria-label="Top button: switch source">M</button>
+    <button type="button" data-control="preset1" aria-label="Preset 1: previous"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 3h4v18H4zM19 3v18L8 12zM30 3v18L19 12z"/></svg><span>PREV</span></button>
+    <button type="button" data-control="preset2" aria-label="Preset 2: play or pause"><svg class="icon i-play" viewBox="0 0 32 24" aria-hidden="true"><path d="M9 2l17 10-17 10z"/></svg><span>PLAY</span></button>
+    <button type="button" data-control="preset3" aria-label="Preset 3: stop"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M7 3h18v18H7z"/></svg><span>STOP</span></button>
+    <button type="button" data-control="preset4" aria-label="Preset 4: next"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M2 3l11 9L2 21zM13 3l11 9-11 9zM24 3h4v18h-4z"/></svg><span>NEXT</span></button>
+    <button type="button" class="small" data-control="top" aria-label="Top button: change view"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M3 3h19v3H6v10H3zM10 9h19v12H10z"/></svg><span>VIEW</span></button>
   </div>
   <div class="controls side">
     <button type="button" id="dial" aria-label="Dial: press to play or pause, turn for volume"><span></span></button>
-    <button type="button" class="backkey" data-control="back" aria-label="Back: restart or previous track">&#8617;</button>
+    <div class="dial-label">VOL</div>
+    <button type="button" class="backkey" data-control="back" aria-label="Back button: switch source"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M3 6h17V2l9 6-9 6v-4H3zM29 16H12v-4l-9 6 9 6v-4h17z"/></svg><span>SOURCE</span></button>
   </div>
 
   <div id="stage">
@@ -29,7 +30,7 @@
         <span id="leg-pause" class="legend">&#10074;&#10074; PAUSE</span>
         <span id="leg-stop" class="legend">&#9632; STOP</span>
         <span id="leg-cd" class="legend">CD</span>
-        <span id="leg-source" class="legend on"></span>
+        <button type="button" id="leg-source" class="legend on" hidden></button>
         <span id="leg-titles" class="legend amber on" hidden>NO TITLES YET</span>
         <span class="right">
           <span id="leg-mute" class="legend amber on" hidden>MUTE</span>
@@ -61,7 +62,6 @@
             <div id="cd-title"></div>
             <div id="cd-artist"></div>
             <div id="cd-calendar"></div>
-            <div id="cd-progress" class="bar"></div>
           </div>
         </section>
 
@@ -74,17 +74,11 @@
             <div id="art-title"></div>
             <div id="art-artist"></div>
             <div id="art-album"></div>
-            <div id="art-clock">
-              <div id="art-time"></div>
-              <div class="of"><div class="caption">LENGTH</div><div id="art-length"></div></div>
-            </div>
-            <div id="art-progress" class="bar"></div>
           </div>
         </section>
 
         <section id="view-lyrics" aria-label="Lyrics view">
           <div id="lyrics-title"></div>
-          <div id="lyrics-time"></div>
           <div id="lyrics-box"><div id="lyrics-lines"></div></div>
           <div id="lyrics-unsynced" class="legend amber on" hidden>UNSYNCED</div>
           <div id="lyrics-message" hidden></div>
@@ -107,14 +101,29 @@
       <div id="viz-demo" hidden>DEMO</div>
       <div id="viz-name" hidden></div>
       <div id="viz-message" hidden>
-        <div id="viz-message-text"></div>
-        <p id="viz-message-hint"></p>
+        <button type="button" id="viz-start">
+          <span id="viz-message-text"></span>
+          <span id="viz-message-hint"></span>
+        </button>
         <button type="button" id="viz-art">ART</button>
       </div>
       <div id="viz-strip">
         <div id="viz-track"></div>
         <div id="viz-title"></div>
-        <div id="viz-time"></div>
+      </div>
+    </div>
+
+    <div id="transport">
+      <button type="button" class="key" id="key-prev" data-control="preset1" aria-label="Previous"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 3h4v18H4zM19 3v18L8 12zM30 3v18L19 12z"/></svg></button>
+      <button type="button" class="key" id="key-play" data-control="preset2" aria-label="Play"><svg class="icon i-play" viewBox="0 0 32 24" aria-hidden="true"><path d="M9 2l17 10-17 10z"/></svg><svg class="icon i-pause" viewBox="0 0 32 24" aria-hidden="true"><path d="M8 3h6v18H8zM18 3h6v18h-6z"/></svg></button>
+      <button type="button" class="key" id="key-stop" data-control="preset3" aria-label="Stop"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M7 3h18v18H7z"/></svg></button>
+      <button type="button" class="key" id="key-next" data-control="preset4" aria-label="Next"><svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M2 3l11 9L2 21zM13 3l11 9-11 9zM24 3h4v18h-4z"/></svg></button>
+      <div id="progress">
+        <div id="t-elapsed"></div>
+        <div id="t-total"></div>
+        <div id="seek" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0">
+          <div id="seek-bar" class="bar"></div>
+        </div>
       </div>
     </div>
 
@@ -125,7 +134,7 @@
         <span id="volume-mute" class="legend amber on" hidden>MUTE</span>
       </div>
       <div id="source" class="overlay" hidden>
-        <div class="caption">SOURCE</div>
+        <div class="caption" id="source-caption">SOURCE</div>
         <div id="source-text"></div>
       </div>
   </div>
