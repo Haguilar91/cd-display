@@ -31,7 +31,7 @@
         <span id="leg-stop" class="legend">&#9632; STOP</span>
         <span id="leg-cd" class="legend">CD</span>
         <button type="button" id="leg-source" class="legend on" hidden></button>
-        <span id="leg-rip" class="legend amber on" hidden></span>
+        <button type="button" id="leg-rip" class="legend amber on" aria-label="Open the rip status" hidden></button>
         <span id="leg-titles" class="legend amber on" hidden>NO TITLES YET</span>
         <span class="right">
           <span id="leg-mute" class="legend amber on" hidden>MUTE</span>
@@ -41,6 +41,10 @@
       </div>
 
       <main id="screen" data-screen="blank">
+        <button type="button" id="ripkey" hidden>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28zm0 10a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
+          <span id="ripkey-text">RIP CD</span>
+        </button>
         <section id="view-rip" aria-label="Ripping status">
           <div id="rip-disc">
             <canvas id="rip-face" width="344" height="344"></canvas>
@@ -153,6 +157,7 @@
       </div>
     </div>
 
+      <div id="rip-message" class="overlay" role="status" hidden></div>
       <div id="volume" class="overlay" hidden>
         <span class="caption">VOLUME</span>
         <div id="volume-bar" class="bar"></div>

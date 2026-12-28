@@ -94,6 +94,7 @@ button.legend::after {
     border: 1px solid #2b7a6b;
 }
 button.legend:active::after { background: rgba(95,242,214,0.25); }
+button.legend.amber::after { border-color: #8a6128; }
 
 .caption {
     font-size: 20px;
@@ -283,14 +284,14 @@ button.legend:active::after { background: rgba(95,242,214,0.25); }
 #t-elapsed.drag .seg .on { fill: #ffb347; }
 
 /* RIP view */
-#rip-disc { position: absolute; left: 20px; top: 10px; width: 260px; height: 260px; }
-#rip-face { position: absolute; left: 0; top: 0; width: 260px; height: 260px; }
+#rip-disc { position: absolute; left: 40px; top: 6px; width: 220px; height: 220px; }
+#rip-face { position: absolute; left: 0; top: 0; width: 220px; height: 220px; }
 #rip-label {
     position: absolute;
-    left: 56px;
-    top: 56px;
-    width: 148px;
-    height: 148px;
+    left: 47px;
+    top: 47px;
+    width: 126px;
+    height: 126px;
     border-radius: 50%;
     overflow: hidden;
     opacity: 0.92;
@@ -300,16 +301,16 @@ button.legend:active::after { background: rgba(95,242,214,0.25); }
 #rip-label::after {
     content: "";
     position: absolute;
-    left: 63px;
-    top: 63px;
+    left: 52px;
+    top: 52px;
     width: 18px;
     height: 18px;
     background: #050807;
     border: 2px solid #aab6ba;
     border-radius: 50%;
 }
-#rip-hdcd { position: absolute; left: 20px; top: 286px; margin: 0; }
-#rip-left { position: absolute; left: 20px; top: 314px; width: 270px; font-size: 20px; font-weight: bold; letter-spacing: 1px; color: #ffb347; white-space: nowrap; }
+#rip-hdcd { position: absolute; left: 20px; top: 230px; margin: 0; line-height: 24px; }
+#rip-left { position: absolute; left: 20px; top: 256px; width: 270px; font-size: 20px; font-weight: bold; letter-spacing: 1px; color: #ffb347; white-space: nowrap; }
 #rip-info { position: absolute; left: 310px; top: 0; width: 450px; height: 344px; }
 #rip-caption { position: absolute; left: 0; top: 4px; }
 #rip-headline { position: absolute !important; left: 0; top: 28px; width: 450px; }
@@ -348,6 +349,42 @@ button.legend:active::after { background: rgba(95,242,214,0.25); }
 #legends.ripping #leg-source { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 #viz-rip { position: absolute; right: 12px; top: 0; line-height: 36px; font-size: 20px; font-weight: bold; letter-spacing: 1px; color: #ffb347; }
 #viz-strip.ripping #viz-title { width: 500px !important; }
+
+/* RIP CD key */
+#ripkey {
+    position: absolute;
+    z-index: 3;
+    width: 270px;
+    height: 54px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    white-space: nowrap;
+    color: #ffb347;
+    background: #221a0e;
+    background-image: linear-gradient(#33260f, #1c150a);
+    border: 1px solid #b87d2e;
+    border-bottom: 4px solid #5c3f17;
+    border-radius: 6px;
+    cursor: pointer;
+    visibility: hidden;
+}
+#ripkey svg { display: inline-block; width: 24px; height: 24px; margin-right: 10px; vertical-align: middle; fill: currentColor; }
+#ripkey span { vertical-align: middle; }
+#ripkey:active { transform: translateY(2px); border-bottom-width: 2px; }
+#ripkey:focus { outline: 2px solid #5ff2d6; outline-offset: -4px; }
+#ripkey.armed { color: #180d00; background: #ffb347; }
+#ripkey.dim { opacity: 0.4; }
+#screen[data-screen="cd"] #ripkey { visibility: visible; left: 41px; top: 281px; }
+#screen[data-screen="rip"] #ripkey { visibility: visible; left: 15px; top: 285px; }
+#screen[data-screen="idle"] #ripkey.disc { visibility: visible; left: 253px; top: 264px; }
+/* The disc gives up some height to the key. */
+#view-cd.has-ripkey #disc { left: 44px; top: 6px; width: 264px; height: 264px; }
+#view-cd.has-ripkey #disc-spin, #view-cd.has-ripkey #disc canvas { width: 264px; height: 264px; }
+#view-cd.has-ripkey #disc-label { left: 57px; top: 57px; width: 150px; height: 150px; }
+#rip-message { left: 76px; right: 76px; top: 160px; padding: 24px 10px; font-size: 26px; font-weight: bold; letter-spacing: 2px; text-align: center; color: #ffb347; }
 
 /* Overlays */
 .overlay { position: absolute; background: #040807; border: 1px solid #2b7a6b; }

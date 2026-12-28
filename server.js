@@ -7,6 +7,7 @@ import { createApp } from './lib/app.js';
 import { createWatcher } from './lib/players.js';
 import { exec } from './lib/exec.js';
 import { createRip } from './lib/rip.js';
+import { createRipControl } from './lib/ripcontrol.js';
 import { createArtLoader } from './lib/art.js';
 import { rateLimited } from './lib/musicbrainz.js';
 import { createAudioCapture, FRAME_BYTES } from './lib/audio.js';
@@ -68,6 +69,7 @@ export function validateCommand(body) {
         return null;
     const keys = Object.keys(body).filter(k => k !== 'action');
     switch (body.action) {
+    case 'rip':
     case 'playpause':
     case 'stop':
     case 'next':
@@ -159,6 +161,13 @@ export function createServer({ app, audio = null, root = PUBLIC, heartbeat = 500
                 if (cmd.positionMs > track.durationMs)
                     return send(res, 400, 'bad position');
             }
+            if (cmd.action === 'rip') {
+                const answer = app.startRip ? await app.startRip() : null;
+                if (!answer)
+                    return send(res, 409, JSON.stringify({ ok: false }), 'application/json');
+                const started = answer.result === 'started' || answer.result === 'opened';
+                return send(res, 200, JSON.stringify({ ok: started, ...answer }), 'application/json');
+            }
             const ok = await app.command(cmd);
             return send(res, ok ? 200 : 409, JSON.stringify({ ok }), 'application/json');
         }
@@ -248,7 +257,8 @@ function main() {
     }
     const musicbrainzFetch = rateLimited(globalThis.fetch); // one limit for both users of it
     const rip = createRip({ exec, online: !options.offline, fetch: musicbrainzFetch, loadArt: createArtLoader() });
-    const app = createApp({ exec, rip, musicbrainzFetch, lyricsEnabled: options.lyrics, online: !options.offline });
+    const ripControl = createRipControl({ exec, busy: rip.busy });
+    const app = createApp({ exec, rip, ripControl, musicbrainzFetch, lyricsEnabled: options.lyrics, online: !options.offline });
     const watcher = createWatcher({
         exec,
         onPlayers: (players, at) => app.setPlayers(players, at),

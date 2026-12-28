@@ -4,6 +4,7 @@ import { createDemo } from './demo.js';
 import { glyphs } from './font.js';
 import { createVisualizerView } from './vizview.js';
 import { createRipView, ripReadout } from './ripview.js';
+import { createRipKey, ripAnswer } from './ripkey.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -25,6 +26,10 @@ let rip = null; // the service's rip status
 let held = null; // a finished rip kept on the RIP view until the next input
 let dismissed = ''; // id of a finished rip the user has already left
 let previousView = 'cd'; // where to go back to from the RIP view
+let pending = null; // shown from a started rip until its first status
+let pendingTimer = null;
+let starting = false;
+const PENDING_MS = 90000;
 
 function savedView() {
     let value = params.get('view');
@@ -233,6 +238,7 @@ function showDrag() {
 }
 
 function seek(trackId, ms) {
+    ripKey.disarm();
     leaveRip('seek');
     if (!S || !S.track || S.track.id !== trackId)
         return;
@@ -387,12 +393,17 @@ const ripView = createRipView({ reduced, register: widget => { lines.push(widget
 function shownRip() {
     if (held)
         return held;
+    if (pending && !(rip && rip.state === 'running'))
+        return pending;
     return rip && !(rip.state !== 'running' && rip.id === dismissed) ? rip : null;
 }
 
 function setRip(next) {
     const before = rip;
     rip = next || null;
+    // Any news of a new rip replaces the placeholder.
+    if (pending && rip && (rip.state === 'running' || rip.id !== pending.after))
+        endPending();
     if (rip && rip.state === 'running' && (!before || before.id !== rip.id)) {
         held = null;
         // A new rip takes the screen only when no music is playing.
@@ -403,6 +414,93 @@ function setRip(next) {
     } else if (rip && rip.state !== 'running' && rip.id !== dismissed && (view === 'rip' || !(S && S.track))) {
         held = rip;
     }
+}
+
+function endPending() {
+    clearTimeout(pendingTimer);
+    pending = null;
+}
+
+function openRip() {
+    if (!shownRip() || view === 'rip')
+        return;
+    previousView = view;
+    view = 'rip';
+    render();
+}
+
+function showMessage(text) {
+    setText('rip-message', text);
+    flash('rip-message', 3000);
+}
+
+/** The service accepted the rip: show its view at once. */
+function started() {
+    held = null;
+    if (rip)
+        dismissed = rip.id;
+    if (!(rip && rip.state === 'running')) {
+        clearTimeout(pendingTimer);
+        pending = {
+            id: 'pending', after: rip ? rip.id : '', state: 'running', stage: 'lookup', track: 0, total: 0,
+            tracksDone: 0, title: '', album: '', artist: '', hdcd: false, trackPercent: null, percent: null,
+            etaS: null, error: '', artVersion: null,
+        };
+        pendingTimer = setTimeout(() => {
+            pending = null;
+            showMessage('NO RIP STATUS');
+            render();
+        }, PENDING_MS);
+    }
+    openRip();
+    render();
+}
+
+function startRip() {
+    if (starting)
+        return;
+    starting = true;
+    const request = demo ? Promise.resolve(demo.command({ action: 'rip' })) : fetch('command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'rip' }),
+    }).then(response => response.json());
+    request.then(answer => {
+        const text = ripAnswer(answer, S && S.ripControl);
+        if (text)
+            showMessage(text);
+        else
+            started();
+    }).catch(() => showMessage('COULD NOT START')).then(() => {
+        starting = false;
+    });
+}
+
+const ripRunning = () => Boolean(pending || (rip && rip.state === 'running'));
+
+const ripKey = createRipKey({
+    control: () => (connected && S ? S.ripControl : null),
+    running: ripRunning,
+    start: startRip,
+    open: openRip,
+    message: showMessage,
+    changed: () => renderRipKey(),
+});
+
+function renderRipKey() {
+    const control = connected && S ? S.ripControl : null;
+    const key = $('ripkey');
+    const running = ripRunning();
+    if (running || !control || !control.available || getComputedStyle(key).visibility === 'hidden')
+        ripKey.disarm();
+    key.hidden = !control;
+    $('view-cd').classList.toggle('has-ripkey', Boolean(control));
+    if (!control)
+        return;
+    key.classList.toggle('disc', control.disc || running);
+    key.classList.toggle('armed', ripKey.armed());
+    key.classList.toggle('dim', !running && !control.available);
+    setText('ripkey-text', running ? 'RIP STATUS' : ripKey.armed() ? 'RIP? TAP AGAIN' : 'RIP CD');
 }
 
 /** Any input after a rip has ended leaves its view. True if that used up the input. */
@@ -473,6 +571,7 @@ function render() {
     $('viz-strip').classList.toggle('ripping', Boolean(readout));
     if (screen === 'rip')
         ripView.render(ripping);
+    renderRipKey();
     const label = connected && S && S.source ? S.source.label : '';
     setText('leg-source', label);
     $('leg-source').hidden = !label;
@@ -489,7 +588,7 @@ function render() {
     if (screen === 'signal')
         widgets.signal.set('NO SIGNAL');
     if (screen === 'idle')
-        widgets.notice.set('NO DISC');
+        widgets.notice.set(S.ripControl && S.ripControl.disc ? 'AUDIO CD' : 'NO DISC');
 
     // The visualizer (and with it the audio capture) exists only while it is on screen.
     visualizer.show(screen === 'viz' && !document.hidden, track ? track.id : null);
@@ -654,6 +753,7 @@ function sendVolume() {
 }
 
 function dispatch(action) {
+    ripKey.disarm();
     if (leaveRip(action.action))
         return;
     if (action.action === 'preset') {
@@ -732,6 +832,18 @@ function start() {
     document.querySelectorAll('[data-control]').forEach(b => input.bindButton(b, b.getAttribute('data-control')));
     input.bindButton($('leg-source'), 'back'); // the same as the Car Thing's back button
     input.bindSeek($('seek'), slider);
+    $('leg-rip').addEventListener('mousedown', event => event.preventDefault());
+    $('leg-rip').addEventListener('click', () => {
+        ripKey.disarm();
+        openRip();
+    });
+    $('ripkey').addEventListener('mousedown', event => event.preventDefault());
+    $('ripkey').addEventListener('click', () => ripKey.tap());
+    // A held Enter must not count as the second tap.
+    $('ripkey').addEventListener('keydown', event => {
+        if (event.repeat)
+            event.preventDefault();
+    });
     if (frame)
         input.bindDial($('dial'));
     $('debug').hidden = params.get('debug') !== '1';
@@ -756,6 +868,8 @@ function start() {
             return;
         }
         demo.start();
+        if (demo.armed)
+            ripKey.tap();
         const overlay = params.get('overlay');
         if (overlay === 'volume')
             showVolume();

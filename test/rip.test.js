@@ -248,7 +248,7 @@ test('readout, headline, time left and the view cycle', () => {
     assert.equal(ripReadout({ state: 'running', track: 5, total: 12, percent: 42 }), 'RIP 05/12 42%');
     assert.equal(ripReadout({ state: 'running', track: 0, total: 12, percent: 0 }), 'RIP');
     assert.equal(ripReadout({ state: 'ended' }), 'RIP ENDED');
-    assert.equal(ripHeadline({ state: 'running', stage: 'lookup' }), 'LOOKING UP');
+    assert.equal(ripHeadline({ state: 'running', stage: 'lookup' }), 'LOOKING UP DISC');
     assert.equal(ripHeadline({ state: 'done' }), 'RIP COMPLETE');
     assert.equal(timeLeft(null), '');
     assert.equal(timeLeft(260), 'ABOUT 4 MIN LEFT');

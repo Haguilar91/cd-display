@@ -2,7 +2,7 @@
 import { sevenSegment, dotLine, AMBER } from './vfd.js';
 
 const $ = id => document.getElementById(id);
-const STAGES = { lookup: 'LOOKING UP', reading: 'READING', encoding: 'ENCODING' };
+const STAGES = { lookup: 'LOOKING UP DISC', reading: 'READING', encoding: 'ENCODING' };
 const OUTCOMES = { done: 'RIP COMPLETE', cancelled: 'RIP CANCELLED', failed: 'RIP FAILED', ended: 'RIP ENDED' };
 const two = n => (n < 10 ? `0${n}` : String(n));
 

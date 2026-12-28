@@ -47,7 +47,8 @@ function cover() {
     return c.toDataURL('image/png');
 }
 
-const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal', 'rip', 'ripplay', 'ripdone', 'ripfail'];
+const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal', 'rip', 'ripplay', 'ripdone', 'ripfail',
+    'ripready', 'riparmed', 'ripdimmed', 'ripidle'];
 
 function ripping(art) {
     return {
@@ -63,7 +64,7 @@ export function createDemo(name, onState) {
     const sources = [{ id: 'spotify', label: 'SPOTIFY' }, { id: 'vlc', label: 'VLC' }];
     const s = {
         status: 'playing',
-        source: sources[kind.indexOf('cd') === 0 || kind === 'notitles' ? 1 : 0],
+        source: sources[kind.indexOf('cd') === 0 || kind === 'notitles' || kind === 'ripready' || kind === 'riparmed' || kind === 'ripdimmed' ? 1 : 0],
         sources,
         track: {
             id: kind, title: 'Glasswing Over Harbour Nine', artist: 'Marlowe Vantick',
@@ -77,7 +78,9 @@ export function createDemo(name, onState) {
         muted: false,
         isCd: false,
         canSeek: true,
+        ripControl: { available: true, reason: '', disc: true, installed: true, ripper: 'builtin' },
     };
+    const refuse = reason => Object.assign(s.ripControl, { available: false, reason });
     if (kind === 'long') {
         s.track.title = 'Der lange Weg zurück über die schlafenden Straßen – “Ñandú” (Épilogue pour un phare éteint, versão ao vivo)';
         s.track.artist = '灯台の合唱団';
@@ -92,9 +95,11 @@ export function createDemo(name, onState) {
         s.lyrics = { state: 'none', lines: [] };
     } else if (kind === 'instrumental') {
         s.lyrics = { state: 'instrumental', lines: [] };
-    } else if (kind === 'cd' || kind === 'cd20') {
+    } else if (kind === 'cd' || kind === 'cd20' || kind === 'ripready' || kind === 'riparmed' || kind === 'ripdimmed') {
         s.isCd = true;
-        s.track.total = kind === 'cd' ? 12 : 20;
+        s.track.total = kind === 'cd20' ? 20 : 12;
+        if (kind === 'ripdimmed')
+            refuse('no-extension');
         if (kind === 'cd20')
             s.track.number = 17;
     } else if (kind === 'paused') {
@@ -110,9 +115,16 @@ export function createDemo(name, onState) {
             lyrics: { state: 'none', lines: [] } });
     } else if (kind === 'ripplay') {
         s.rip = ripping(art);
-    } else if (kind === 'idle' || kind === 'rip' || kind === 'ripdone' || kind === 'ripfail') {
-        if (kind !== 'idle')
+        refuse('busy');
+    } else if (kind === 'idle' || kind === 'ripidle' || kind === 'rip' || kind === 'ripdone' || kind === 'ripfail') {
+        if (kind === 'idle') {
+            refuse('no-disc');
+            s.ripControl.disc = false;
+        } else if (kind !== 'ripidle') {
             s.rip = ripping(art);
+        }
+        if (kind === 'rip')
+            refuse('busy');
         if (kind === 'ripdone')
             Object.assign(s.rip, { state: 'done', stage: null, track: 12, tracksDone: 12, percent: 100,
                 trackPercent: null, etaS: null });
@@ -135,12 +147,15 @@ export function createDemo(name, onState) {
     }
     return {
         offline: kind === 'nosignal',
+        armed: kind === 'riparmed',
         start: send,
         seek(ms) {
             s.positionMs = ms;
             since = performance.now();
         },
         command(cmd) {
+            if (cmd.action === 'rip')
+                return { result: 'started', ripper: 'builtin' };
             s.positionMs = position();
             since = performance.now();
             if (cmd.action === 'volume') {
@@ -165,6 +180,7 @@ export function createDemo(name, onState) {
                 s.track.id = `${kind}-${s.track.number}`;
             }
             send();
+            return null;
         },
     };
 }
