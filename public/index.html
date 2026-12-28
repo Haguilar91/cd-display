@@ -31,6 +31,7 @@
         <span id="leg-stop" class="legend">&#9632; STOP</span>
         <span id="leg-cd" class="legend">CD</span>
         <button type="button" id="leg-source" class="legend on" hidden></button>
+        <span id="leg-rip" class="legend amber on" hidden></span>
         <span id="leg-titles" class="legend amber on" hidden>NO TITLES YET</span>
         <span class="right">
           <span id="leg-mute" class="legend amber on" hidden>MUTE</span>
@@ -40,6 +41,30 @@
       </div>
 
       <main id="screen" data-screen="blank">
+        <section id="view-rip" aria-label="Ripping status">
+          <div id="rip-disc">
+            <canvas id="rip-face" width="344" height="344"></canvas>
+            <div id="rip-label"><img id="rip-art" alt="" hidden></div>
+          </div>
+          <span id="rip-hdcd" class="legend amber">HDCD</span>
+          <div id="rip-left"></div>
+          <div id="rip-info">
+            <div id="rip-caption" class="caption"></div>
+            <div id="rip-headline"></div>
+            <div id="rip-number">
+              <span id="rip-number-caption" class="caption"></span>
+              <div id="rip-track"></div>
+              <span id="rip-of" class="caption"></span>
+            </div>
+            <div id="rip-title"></div>
+            <div id="rip-album"></div>
+            <div id="rip-bars">
+              <span class="rip-bar-name">TRACK</span><div id="rip-bar-track" class="bar"></div><span id="rip-pct-track" class="rip-pct"></span>
+              <span class="rip-bar-name second">DISC</span><div id="rip-bar-disc" class="bar"></div><span id="rip-pct-disc" class="rip-pct second"></span>
+            </div>
+            <div id="rip-calendar"></div>
+          </div>
+        </section>
         <section id="view-cd" aria-label="CD view">
           <div id="disc">
             <div id="disc-spin">
@@ -110,6 +135,7 @@
       <div id="viz-strip">
         <div id="viz-track"></div>
         <div id="viz-title"></div>
+        <div id="viz-rip" hidden></div>
       </div>
     </div>
 

@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './lib/app.js';
 import { createWatcher } from './lib/players.js';
 import { exec } from './lib/exec.js';
+import { createRip } from './lib/rip.js';
+import { createArtLoader } from './lib/art.js';
+import { rateLimited } from './lib/musicbrainz.js';
 import { createAudioCapture, FRAME_BYTES } from './lib/audio.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), 'public');
@@ -183,6 +186,10 @@ export function createServer({ app, audio = null, root = PUBLIC, heartbeat = 500
             const art = app.art();
             return art ? send(res, 200, art.body, art.type) : send(res, 404, 'no art');
         }
+        if (pathname === '/rip-art') {
+            const art = app.ripArt && app.ripArt();
+            return art ? send(res, 200, art.body, art.type) : send(res, 404, 'no art');
+        }
         const file = staticPath(pathname, root);
         if (file) {
             try {
@@ -239,7 +246,9 @@ function main() {
         console.error(`${e.message}\nUsage: node server.js [--port N] [--no-lyrics] [--offline]`);
         process.exit(2);
     }
-    const app = createApp({ exec, lyricsEnabled: options.lyrics, online: !options.offline });
+    const musicbrainzFetch = rateLimited(globalThis.fetch); // one limit for both users of it
+    const rip = createRip({ exec, online: !options.offline, fetch: musicbrainzFetch, loadArt: createArtLoader() });
+    const app = createApp({ exec, rip, musicbrainzFetch, lyricsEnabled: options.lyrics, online: !options.offline });
     const watcher = createWatcher({
         exec,
         onPlayers: (players, at) => app.setPlayers(players, at),

@@ -54,7 +54,7 @@ disc from its list). The stopped player stays shown until you switch source, so 
 | `?debug=1` | Overlay with raw key, wheel and pointer events and the action taken |
 | `?rotate=90` or `270` | For a 480x800 screen mounted upright |
 | `?view=cd`, `art`, `lyrics`, `viz` | Start in that view |
-| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `cd20`, `notitles`, `paused`, `stopped`, `noseek`, `idle`, `nosignal` |
+| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `cd20`, `notitles`, `paused`, `stopped`, `noseek`, `idle`, `nosignal`, `rip`, `ripplay`, `ripdone`, `ripfail` |
 | `?vizscale=0.6` | Visualizer render size, 0.25 to 1; lowered automatically if frames are slow |
 | `?demo=1&t=90&overlay=volume` | Demo position in seconds; `overlay` is `volume` or `source` |
 
@@ -62,6 +62,19 @@ disc from its list). The stopped player stays shown until you switch source, so 
 
 The source shown is the player that most recently started playing, else the most recently active
 paused one. The back button picks another; that choice holds until the player closes.
+
+## Ripping status
+
+While a CD is being ripped, an amber `RIP 05/12 42%` readout appears in every view and the VIEW
+button gains a RIP view: disc, stage, track, progress of the track and of the disc, time left
+(once there is enough data to measure), HDCD and a track calendar. With nothing playing it takes
+the screen by itself. It is status only; nothing here starts or cancels a rip.
+
+The state comes from `$XDG_RUNTIME_DIR/cd-mode/status.json`, written by the CD Mode GNOME
+extension. Without that file the service recognises the ripper's own `cdparanoia` and `ffmpeg`
+processes of your user in `/proc`; the outcome is then unknown and shows as `RIP ENDED`. The
+track list is read with the kernel's ioctls only, and `cdparanoia` is never started during a rip.
+Disc names and cover are looked up on MusicBrainz and Cover Art Archive (not with `--offline`).
 
 ## Visualizer
 

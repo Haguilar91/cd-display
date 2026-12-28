@@ -85,7 +85,7 @@ test('the physical buttons: transport, view cycle and source', () => {
     const actions = ['preset1', 'preset2', 'preset3', 'preset4', 'top', 'back', 'dialPress', 'dialUp']
         .map(name => CONTROLS[name].action);
     assert.deepEqual(actions, ['back', 'playpause', 'stop', 'next', 'view', 'source', 'playpause', 'volume']);
-    assert.deepEqual(['cd', 'art', 'lyrics', 'viz'].map(nextView), ['art', 'lyrics', 'viz', 'cd']);
+    assert.deepEqual(['cd', 'art', 'lyrics', 'viz'].map(v => nextView(v)), ['art', 'lyrics', 'viz', 'cd']);
     assert.equal(CONTROLS.tap, undefined);
     assert.equal(CONTROLS.swipeUp.action, 'preset');
 });

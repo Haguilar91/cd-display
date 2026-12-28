@@ -3,6 +3,7 @@ import { createInput, nextView, VIEWS } from './input.js';
 import { createDemo } from './demo.js';
 import { glyphs } from './font.js';
 import { createVisualizerView } from './vizview.js';
+import { createRipView, ripReadout } from './ripview.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -10,7 +11,7 @@ const rotate = params.get('rotate') === '90' ? 90 : params.get('rotate') === '27
 const frame = params.get('frame') === '1';
 const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const reduced = Boolean(motion && motion.matches);
-const VIEW_NAMES = { cd: 'CD', art: 'ART', lyrics: 'LYRICS', viz: 'VISUALIZER' };
+const VIEW_NAMES = { cd: 'CD', art: 'ART', lyrics: 'LYRICS', viz: 'VISUALIZER', rip: 'RIP' };
 const VOLUME_STEP = 0.04;
 
 let S = null; // last state from the server
@@ -20,6 +21,10 @@ let view = savedView();
 let demo = null;
 let stageScale = 1;
 let drag = null; // {trackId, ms} while the progress bar is being dragged
+let rip = null; // the service's rip status
+let held = null; // a finished rip kept on the RIP view until the next input
+let dismissed = ''; // id of a finished rip the user has already left
+let previousView = 'cd'; // where to go back to from the RIP view
 
 function savedView() {
     let value = params.get('view');
@@ -228,6 +233,7 @@ function showDrag() {
 }
 
 function seek(trackId, ms) {
+    leaveRip('seek');
     if (!S || !S.track || S.track.id !== trackId)
         return;
     anchor = { ms, at: performance.now() };
@@ -375,6 +381,43 @@ function showArt() {
     });
 }
 
+const ripView = createRipView({ reduced, register: widget => { lines.push(widget); return widget; } });
+
+/** The rip there is something to say about, if any. */
+function shownRip() {
+    if (held)
+        return held;
+    return rip && !(rip.state !== 'running' && rip.id === dismissed) ? rip : null;
+}
+
+function setRip(next) {
+    const before = rip;
+    rip = next || null;
+    if (rip && rip.state === 'running' && (!before || before.id !== rip.id)) {
+        held = null;
+        // A new rip takes the screen only when no music is playing.
+        if (view !== 'rip' && !(S && S.status === 'playing')) {
+            previousView = view;
+            view = 'rip';
+        }
+    } else if (rip && rip.state !== 'running' && rip.id !== dismissed && (view === 'rip' || !(S && S.track))) {
+        held = rip;
+    }
+}
+
+/** Any input after a rip has ended leaves its view. True if that used up the input. */
+function leaveRip(action) {
+    if (!held)
+        return false;
+    dismissed = held.id;
+    held = null;
+    const onIt = $('screen').getAttribute('data-screen') === 'rip';
+    if (view === 'rip')
+        view = previousView;
+    render();
+    return onIt && action === 'view';
+}
+
 function calendar(total, number) {
     const host = $('cd-calendar');
     const count = total && total <= 20 ? total : 0;
@@ -393,7 +436,12 @@ function calendar(total, number) {
 
 function render() {
     const track = S && S.track;
-    const screen = !connected ? 'signal' : !S ? 'blank' : !track ? 'idle' : view;
+    const ripping = connected && S ? shownRip() : null;
+    if (view === 'rip' && S && !ripping)
+        view = previousView;
+    // With nothing to play, a rip is shown instead of NO DISC.
+    const screen = !connected ? 'signal' : !S ? 'blank' : ripping && (view === 'rip' || !track) ? 'rip' :
+        !track ? 'idle' : view;
     $('screen').setAttribute('data-screen', screen);
 
     const status = connected && S ? S.status : 'none';
@@ -416,6 +464,15 @@ function render() {
     $('seek').classList.toggle('dim', !seekable());
     $('seek').setAttribute('aria-disabled', String(!seekable()));
     $('leg-titles').hidden = !(connected && S && S.titlesPending);
+    const readout = ripReadout(ripping);
+    setText('leg-rip', readout);
+    setText('viz-rip', readout);
+    $('leg-rip').hidden = !readout;
+    $('viz-rip').hidden = !readout;
+    $('legends').classList.toggle('ripping', Boolean(readout));
+    $('viz-strip').classList.toggle('ripping', Boolean(readout));
+    if (screen === 'rip')
+        ripView.render(ripping);
     const label = connected && S && S.source ? S.source.label : '';
     setText('leg-source', label);
     $('leg-source').hidden = !label;
@@ -506,6 +563,7 @@ function apply(next) {
     const shown = position();
     connected = true;
     S = next;
+    setRip(next.rip);
     if (hard) {
         anchor = { ms: next.positionMs, at: performance.now() };
     } else {
@@ -544,6 +602,10 @@ function connect() {
             if (!S || !S.track || S.track.id !== p.trackId || S.status !== p.status)
                 return;
             correct(p.positionMs);
+        });
+        on('rip', next => {
+            setRip(next);
+            render();
         });
         on('ping', () => {});
         source.onerror = fail;
@@ -592,15 +654,22 @@ function sendVolume() {
 }
 
 function dispatch(action) {
+    if (leaveRip(action.action))
+        return;
     if (action.action === 'preset') {
         visualizer.step(action.step);
     } else if (action.action === 'view') {
-        view = action.view || nextView(view);
-        try {
-            localStorage.setItem('cd-display.view', view);
-        } catch (e) {
-            // storage may be unavailable
+        const next = action.view || nextView(view, Boolean(shownRip()));
+        if (next === 'rip') {
+            previousView = view;
+        } else {
+            try {
+                localStorage.setItem('cd-display.view', next);
+            } catch (e) {
+                // storage may be unavailable
+            }
         }
+        view = next;
         lyrics.measure();
         announce('VIEW', VIEW_NAMES[view]);
         render();

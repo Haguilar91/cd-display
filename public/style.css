@@ -111,6 +111,7 @@ button.legend:active::after { background: rgba(95,242,214,0.25); }
     height: 344px;
     visibility: hidden;
 }
+#screen[data-screen="rip"] #view-rip,
 #screen[data-screen="cd"] #view-cd,
 #screen[data-screen="art"] #view-art,
 #screen[data-screen="lyrics"] #view-lyrics,
@@ -281,6 +282,73 @@ button.legend:active::after { background: rgba(95,242,214,0.25); }
 #seek.drag .bar i.on { background: #ffb347; box-shadow: 0 0 5px rgba(255,179,71,0.6); }
 #t-elapsed.drag .seg .on { fill: #ffb347; }
 
+/* RIP view */
+#rip-disc { position: absolute; left: 20px; top: 10px; width: 260px; height: 260px; }
+#rip-face { position: absolute; left: 0; top: 0; width: 260px; height: 260px; }
+#rip-label {
+    position: absolute;
+    left: 56px;
+    top: 56px;
+    width: 148px;
+    height: 148px;
+    border-radius: 50%;
+    overflow: hidden;
+    opacity: 0.92;
+}
+#rip-label img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+/* The spindle hole shows through the cover. */
+#rip-label::after {
+    content: "";
+    position: absolute;
+    left: 63px;
+    top: 63px;
+    width: 18px;
+    height: 18px;
+    background: #050807;
+    border: 2px solid #aab6ba;
+    border-radius: 50%;
+}
+#rip-hdcd { position: absolute; left: 20px; top: 286px; margin: 0; }
+#rip-left { position: absolute; left: 20px; top: 314px; width: 270px; font-size: 20px; font-weight: bold; letter-spacing: 1px; color: #ffb347; white-space: nowrap; }
+#rip-info { position: absolute; left: 310px; top: 0; width: 450px; height: 344px; }
+#rip-caption { position: absolute; left: 0; top: 4px; }
+#rip-headline { position: absolute !important; left: 0; top: 28px; width: 450px; }
+#rip-number { position: absolute; left: 0; top: 72px; height: 68px; white-space: nowrap; }
+#rip-number > * { display: inline-block; vertical-align: bottom; }
+#rip-track { margin: 0 12px; }
+#rip-title { position: absolute !important; left: 0; top: 146px; width: 450px; }
+#rip-album { position: absolute !important; left: 0; top: 180px; width: 450px; opacity: 0.65; }
+#rip-bars { position: absolute; left: 0; top: 214px; width: 450px; height: 52px; }
+.rip-bar-name, .rip-pct { position: absolute; top: 0; font-size: 20px; line-height: 22px; letter-spacing: 1px; color: #3fae9a; }
+.rip-bar-name { left: 0; }
+.rip-pct { right: 0; text-align: right; }
+.rip-bar-name.second, .rip-pct.second { top: 28px; }
+#rip-bar-track, #rip-bar-disc { position: absolute; left: 76px; top: 2px; width: 292px; height: 18px; }
+#rip-bar-disc { top: 30px; }
+#rip-calendar { position: absolute; left: 0; top: 270px; width: 452px; height: 84px; }
+#rip-calendar b {
+    float: left;
+    width: 26px;
+    height: 24px;
+    margin: 0 2px 3px 0;
+    border: 1px solid #16332d;
+    font-size: 20px;
+    font-weight: normal;
+    line-height: 22px;
+    text-align: center;
+    color: #2d6f62;
+}
+#rip-calendar b.on { background: #5ff2d6; border-color: #5ff2d6; color: #03100d; font-weight: bold; }
+#rip-calendar b.now { border-color: #ffb347; color: #ffb347; animation: rip-blink 1.6s steps(1) infinite; }
+@keyframes rip-blink { 50% { opacity: 0.25; } }
+
+/* While ripping, unlit legends give up their room to the readout. */
+#legends.ripping #leg-play:not(.on), #legends.ripping #leg-pause:not(.on),
+#legends.ripping #leg-stop:not(.on), #legends.ripping #leg-cd:not(.on), #legends.ripping #leg-titles { display: none; }
+#legends.ripping #leg-source { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+#viz-rip { position: absolute; right: 12px; top: 0; line-height: 36px; font-size: 20px; font-weight: bold; letter-spacing: 1px; color: #ffb347; }
+#viz-strip.ripping #viz-title { width: 500px !important; }
+
 /* Overlays */
 .overlay { position: absolute; background: #040807; border: 1px solid #2b7a6b; }
 #volume { left: 76px; right: 76px; top: 290px; height: 72px; display: flex; align-items: center; padding: 0 22px; }
@@ -349,6 +417,7 @@ body.frame .controls { display: block; position: absolute; }
 .controls .backkey { left: 0; top: 270px; width: 92px; height: 76px; border-radius: 20px; }
 
 @media (prefers-reduced-motion: reduce) {
+    #rip-calendar b.now { animation: none; }
     #lyrics-lines, #lyrics-lines p, #lyrics-box.plain #lyrics-lines { transition: none; }
 }
 

@@ -19,8 +19,10 @@ export const CONTROLS = {
 
 export const VIEWS = ['cd', 'art', 'lyrics', 'viz'];
 
-export function nextView(current) {
-    return VIEWS[(VIEWS.indexOf(current) + 1) % VIEWS.length];
+/** VIEW goes round the views; while there is a rip to show, its view is one of them. */
+export function nextView(current, ripping = false) {
+    const views = ripping ? VIEWS.concat('rip') : VIEWS;
+    return views[(views.indexOf(current) + 1) % views.length];
 }
 
 /** How far along a progress bar a pointer is, 0 to 1, also when the page is rotated. */

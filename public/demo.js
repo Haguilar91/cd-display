@@ -47,7 +47,15 @@ function cover() {
     return c.toDataURL('image/png');
 }
 
-const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal'];
+const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal', 'rip', 'ripplay', 'ripdone', 'ripfail'];
+
+function ripping(art) {
+    return {
+        id: 'demo', state: 'running', stage: 'reading', track: 5, total: 12, tracksDone: 4,
+        title: 'Lantern For Someone Down Below', album: 'Sodium Weather', artist: 'Marlowe Vantick',
+        hdcd: true, trackPercent: 63, percent: 42, etaS: 260, error: '', artVersion: 'demo', artUrl: art,
+    };
+}
 
 export function createDemo(name, onState) {
     const kind = NAMES.indexOf(name) >= 0 ? name : '1';
@@ -100,7 +108,17 @@ export function createDemo(name, onState) {
         Object.assign(s.track, { title: 'Track 04', artist: '', album: '', total: 12 });
         Object.assign(s, { isCd: true, titlesPending: true, muted: true, artVersion: null, artUrl: null,
             lyrics: { state: 'none', lines: [] } });
-    } else if (kind === 'idle') {
+    } else if (kind === 'ripplay') {
+        s.rip = ripping(art);
+    } else if (kind === 'idle' || kind === 'rip' || kind === 'ripdone' || kind === 'ripfail') {
+        if (kind !== 'idle')
+            s.rip = ripping(art);
+        if (kind === 'ripdone')
+            Object.assign(s.rip, { state: 'done', stage: null, track: 12, tracksDone: 12, percent: 100,
+                trackPercent: null, etaS: null });
+        if (kind === 'ripfail')
+            Object.assign(s.rip, { state: 'failed', stage: null, trackPercent: null, etaS: null,
+                error: 'Reading track 5 failed' });
         Object.assign(s, {
             status: 'none', source: null, sources: [], track: null, positionMs: 0,
             artVersion: null, artUrl: null, lyrics: { state: 'none', lines: [] },
