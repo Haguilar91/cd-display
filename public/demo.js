@@ -98,8 +98,8 @@ export function createDemo(name, onState) {
     } else if (kind === 'cd' || kind === 'cd20' || kind === 'cdonly' || kind === 'ripready' || kind === 'riparmed' || kind === 'ripdimmed') {
         s.isCd = true;
         s.track.total = kind === 'cd20' ? 20 : 12;
-        if (kind === 'cdonly') // no CD Mode extension, as for most people
-            s.ripControl = { available: false, reason: 'no-extension', disc: true, installed: false, ripper: '' };
+        if (kind === 'cdonly') // the store version without the CD Mode extension: no RIP CD key
+            s.ripControl = null;
         if (kind === 'ripdimmed')
             refuse('no-extension');
         if (kind === 'cd20')
