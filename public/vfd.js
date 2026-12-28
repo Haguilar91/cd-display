@@ -163,7 +163,7 @@ export function dotLine(container, { pitch, color = TEAL, center = false, ghost 
         } else {
             fctx.font = font;
             fctx.textBaseline = 'alphabetic';
-            fX
+            fctx.fillText(value, pad, pad + (BASE_ROW + 6) * pitch);
         }
         const ctx = size(moving, width + pad * 2, height + pad * 2);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
