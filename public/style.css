@@ -1,0 +1,294 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; overflow: hidden; background: #000; }
+body {
+    font-family: "Roboto Condensed", "Noto Sans Condensed", "DejaVu Sans Condensed", "Arial Narrow", sans-serif;
+    color: #5ff2d6;
+    font-size: 20px;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+#device {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 800px;
+    height: 480px;
+    margin: -240px 0 0 -400px;
+}
+.controls { display: none; }
+
+/* Faceplate: dark brushed graphite. */
+#stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 800px;
+    height: 480px;
+    overflow: hidden;
+    touch-action: none;
+    background-color: #25282b;
+    background-image:
+        repeating-linear-gradient(180deg, rgba(255,255,255,0.045) 0, rgba(255,255,255,0) 1px, rgba(0,0,0,0.12) 2px, rgba(0,0,0,0) 3px, rgba(255,255,255,0.02) 5px, rgba(0,0,0,0) 7px),
+        linear-gradient(180deg, #3a3e42 0, #25282b 14%, #1c1f22 86%, #121416 100%);
+}
+
+/* Smoked display window. */
+#window {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 772px;
+    height: 452px;
+    overflow: hidden;
+    background: #040807;
+    border: 2px solid #000;
+    border-radius: 5px;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.22), 0 -1px 0 rgba(0,0,0,0.8), inset 0 0 0 1px #111a19;
+}
+
+#legends {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 8px;
+    height: 34px;
+    line-height: 30px;
+    border-bottom: 1px solid #12231f;
+    white-space: nowrap;
+}
+#legends .right { position: absolute; right: 0; top: 0; }
+.legend {
+    display: inline-block;
+    margin-right: 24px;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: rgba(95,242,214,0.08);
+}
+.legend.on { color: #5ff2d6; text-shadow: 0 0 6px rgba(95,242,214,0.6); }
+.legend.amber.on { color: #ffb347; text-shadow: 0 0 6px rgba(255,179,71,0.6); }
+#leg-level { margin-right: 0; margin-left: -14px; min-width: 40px; text-align: right; }
+
+.caption {
+    font-size: 20px;
+    line-height: 24px;
+    letter-spacing: 3px;
+    color: #3fae9a;
+}
+
+#screen { position: absolute; left: 0; top: 48px; width: 768px; height: 398px; }
+#screen section {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 768px;
+    height: 398px;
+    visibility: hidden;
+}
+#screen[data-screen="cd"] #view-cd,
+#screen[data-screen="art"] #view-art,
+#screen[data-screen="lyrics"] #view-lyrics,
+#screen[data-screen="idle"] #view-idle,
+#screen[data-screen="signal"] #view-signal { visibility: visible; }
+
+/* Dot matrix lines. */
+.dots { position: relative; }
+.dots canvas { position: absolute; left: 0; top: 0; }
+.dots .ink { will-change: transform; }
+/* Scrolling text is clipped to whole character cells, with room for the glow. */
+.dots { overflow: hidden; }
+
+/* Seven segment digits. */
+.seg { display: block; }
+.seg .on { fill: #5ff2d6; }
+.seg .off { fill: rgba(95,242,214,0.07); }
+
+/* Segmented bars. */
+.bar { display: flex; height: 14px; }
+.bar i { flex: 1; margin-right: 3px; background: rgba(95,242,214,0.08); }
+.bar i:last-child { margin-right: 0; }
+.bar i.on { background: #5ff2d6; box-shadow: 0 0 5px rgba(95,242,214,0.6); }
+
+/* CD view */
+#disc { position: absolute; left: 16px; top: 24px; width: 344px; height: 344px; }
+#disc-spin, #disc canvas { position: absolute; left: 0; top: 0; width: 344px; height: 344px; }
+#disc-spin { will-change: transform; }
+#disc-label {
+    position: absolute;
+    left: 74px;
+    top: 74px;
+    width: 196px;
+    height: 196px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #10201d radial-gradient(circle, #1d3c36 0, #10201d 70%);
+}
+#disc-label img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+#cd-info { position: absolute; left: 380px; top: 0; width: 368px; height: 398px; }
+.readouts { position: absolute; left: 0; top: 14px; width: 368px; height: 132px; }
+.readout { position: absolute; left: 0; top: 0; }
+.readout.time { left: auto; right: 0; }
+.readout.time #cd-time { margin-top: 40px; }
+#cd-track { margin-top: 0; }
+#cd-total { margin-left: 4px; color: #5ff2d6; }
+#cd-title { position: absolute !important; left: 0; top: 164px; width: 368px; }
+#cd-artist { position: absolute !important; left: 0; top: 214px; width: 368px; }
+#cd-calendar { position: absolute; left: 0; top: 260px; width: 370px; height: 76px; }
+#cd-calendar b {
+    float: left;
+    width: 34px;
+    height: 30px;
+    margin: 0 3px 6px 0;
+    border: 1px solid #16332d;
+    font-size: 20px;
+    font-weight: normal;
+    line-height: 28px;
+    text-align: center;
+    color: #3b9d8b;
+}
+#cd-calendar b.on { background: #5ff2d6; border-color: #5ff2d6; color: #03100d; font-weight: bold; box-shadow: 0 0 8px rgba(95,242,214,0.7); }
+#cd-progress { position: absolute; left: 0; top: 354px; width: 368px; }
+
+/* Art view */
+#cover { position: absolute; left: 10px; top: 0; width: 392px; height: 392px; background: #000; }
+#cover img, .placeholder { position: absolute; left: 0; top: 0; width: 392px; height: 392px; }
+#cover img { object-fit: contain; background: #000; }
+.placeholder i {
+    position: absolute;
+    left: 26px;
+    top: 26px;
+    width: 340px;
+    height: 340px;
+    border-radius: 50%;
+    border: 2px solid #1c4239;
+    background: radial-gradient(circle, #040807 0, #040807 6%, #1c4239 6.5%, #040807 7%, #040807 16%, #122a25 16.5%, #0a1614 45%, #122a25 68%, #040807 70%);
+}
+#art-info { position: absolute; left: 424px; top: 0; width: 328px; height: 398px; }
+#art-title { position: absolute !important; left: 0; top: 22px; width: 328px; }
+#art-artist { position: absolute !important; left: 0; top: 86px; width: 328px; }
+#art-album { position: absolute !important; left: 0; top: 130px; width: 328px; opacity: 0.65; }
+#art-clock { position: absolute; left: 0; top: 236px; width: 328px; height: 80px; }
+#art-time { position: absolute; left: 0; bottom: 4px; }
+#art-clock .of { position: absolute; right: 0; bottom: 4px; }
+#art-clock .of .caption { margin-bottom: 8px; }
+#art-progress { position: absolute; left: 0; top: 354px; width: 328px; }
+
+/* Lyrics view */
+#lyrics-title { position: absolute !important; left: 20px; top: 8px; width: 570px; opacity: 0.75; }
+#lyrics-time { position: absolute; right: 20px; top: 10px; }
+#lyrics-box { position: absolute; left: 0; top: 52px; width: 768px; height: 346px; overflow: hidden; }
+#lyrics-lines { position: relative; width: 600px; margin: 0 auto; transition: transform 0.45s ease-out; will-change: transform; }
+#lyrics-box.plain #lyrics-lines { transition: transform 0.25s linear; }
+#lyrics-lines p {
+    padding: 11px 0;
+    font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif;
+    font-size: 30px;
+    line-height: 36px;
+    text-align: center;
+    word-wrap: break-word;
+    color: #e4fffa;
+    opacity: 0.2;
+    transition: opacity 0.3s, transform 0.3s;
+}
+#lyrics-lines p.d0 { opacity: 1; color: #7dffe6; transform: scale(1.2); text-shadow: 0 0 10px rgba(95,242,214,0.55); }
+#lyrics-lines p.d1 { opacity: 0.55; }
+#lyrics-lines p.d2 { opacity: 0.32; }
+#lyrics-box.plain #lyrics-lines p { opacity: 0.9; padding: 6px 0; }
+#lyrics-unsynced { position: absolute; right: 16px; bottom: 6px; margin: 0; padding: 0 6px; background: #040807; }
+#lyrics-message { position: absolute !important; left: 20px; top: 180px; width: 728px; }
+
+/* Idle and lost connection */
+#notice-text, #signal-text { position: absolute !important; left: 20px; top: 130px; width: 728px; }
+#view-idle p, #view-signal p {
+    position: absolute;
+    left: 0;
+    top: 250px;
+    width: 100%;
+    text-align: center;
+    font-size: 24px;
+    letter-spacing: 1px;
+    color: #3fae9a;
+}
+#view-signal p { color: #ffb347; }
+
+/* Overlays */
+.overlay { position: absolute; background: #040807; border: 1px solid #2b7a6b; }
+#volume { left: 60px; right: 60px; bottom: 24px; height: 72px; display: flex; align-items: center; padding: 0 22px; }
+#volume-bar { flex: 1; height: 30px; margin: 0 20px; }
+#volume-value { min-width: 48px; text-align: right; font-size: 32px; font-weight: bold; }
+#volume-mute { margin: 0 0 0 16px; }
+#source { left: 134px; top: 160px; width: 500px; height: 140px; text-align: center; }
+#source .caption { margin-top: 20px; }
+#source-text { width: 468px; margin: 16px auto 0; }
+
+#debug {
+    position: fixed;
+    left: 0;
+    bottom: 0;
+    max-width: 100%;
+    padding: 6px 8px;
+    font: 13px/17px monospace;
+    color: #fff;
+    background: rgba(0,0,0,0.85);
+    white-space: pre-wrap;
+    pointer-events: none;
+}
+
+/* ?frame=1: generic controls around the screen. */
+body.frame { background: #101113; }
+body.frame #device {
+    width: 940px;
+    height: 590px;
+    margin: -295px 0 0 -470px;
+    background: #17181a;
+    border: 1px solid #333;
+    border-radius: 26px;
+}
+body.frame #stage { left: 18px; top: 92px; border-radius: 6px; }
+body.frame .controls { display: block; position: absolute; }
+.controls button {
+    position: absolute;
+    font-family: inherit;
+    font-size: 24px;
+    color: #9aa3a6;
+    background: #26292c;
+    border: 1px solid #4a5055;
+    border-bottom: 4px solid #08090a;
+    cursor: pointer;
+}
+.controls button:active { border-bottom-width: 1px; transform: translateY(3px); }
+.controls button:focus { outline: 2px solid #ffb347; }
+.controls button[aria-pressed="true"] { color: #5ff2d6; border-color: #2b7a6b; }
+.presets { left: 18px; top: 14px; }
+.presets button { top: 0; width: 160px; height: 62px; border-radius: 10px; }
+.presets button:nth-child(1) { left: 0; }
+.presets button:nth-child(2) { left: 180px; }
+.presets button:nth-child(3) { left: 360px; }
+.presets button:nth-child(4) { left: 540px; }
+.presets button.small { left: 818px; width: 72px; border-radius: 31px; }
+.side { left: 832px; top: 92px; }
+#dial { left: 0; top: 110px; width: 92px; height: 92px; border-radius: 50%; touch-action: none; }
+#dial span { position: absolute; left: 41px; top: 8px; width: 8px; height: 20px; border-radius: 4px; background: #6b7378; }
+#dial.playing span { background: #5ff2d6; }
+.controls .backkey { left: 10px; top: 270px; width: 72px; height: 72px; border-radius: 36px; }
+
+@media (prefers-reduced-motion: reduce) {
+    #lyrics-lines, #lyrics-lines p, #lyrics-box.plain #lyrics-lines { transition: none; }
+}
+
+/* Fade the lyrics at the edges of the window; static, so it costs nothing per frame. */
+#lyrics-box::before, #lyrics-box::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    width: 100%;
+    height: 40px;
+    pointer-events: none;
+}
+#lyrics-box::before { top: 0; background: linear-gradient(#040807, rgba(4,8,7,0)); }
+#lyrics-box::after { bottom: 0; background: linear-gradient(rgba(4,8,7,0), #040807); }

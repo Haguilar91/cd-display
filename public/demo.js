@@ -1,0 +1,129 @@
+// Sample state for ?demo=..., with an invented song. Nothing here talks to the server.
+
+const LINES = [
+    'The harbour lights are counting down', 'from ninety-nine to one', '',
+    'I kept your ticket in my coat', 'for ferries never run',
+    'And every window on the hill', 'is tuning to the rain',
+    'Hold the signal, hold it still', 'till morning comes again',
+    'Glasswing, glasswing, over harbour nine', 'carry all the quiet that you find',
+    'If the tide forgets the shore', 'I will draw it one more line',
+    'Glasswing over harbour nine', '',
+    'The radio is warm tonight', 'the dial is soft and slow',
+    'Somebody left a lantern on', 'for someone down below',
+];
+
+function cover() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 500;
+    const x = c.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, 500);
+    sky.addColorStop(0, '#1b1340');
+    sky.addColorStop(0.55, '#a4446a');
+    sky.addColorStop(0.72, '#f2a15f');
+    sky.addColorStop(0.73, '#16324a');
+    sky.addColorStop(1, '#07121f');
+    x.fillStyle = sky;
+    x.fillRect(0, 0, 500, 500);
+    x.fillStyle = '#ffe2a8';
+    x.beginPath();
+    x.arc(330, 300, 74, Math.PI, 0);
+    x.fill();
+    for (let i = 0; i < 9; i++) {
+        x.fillStyle = `rgba(255, 214, 150, ${0.55 - i * 0.05})`;
+        x.fillRect(330 - 74 + i * 6, 374 + i * 13, 148 - i * 12, 4);
+    }
+    x.fillStyle = '#0a0f1c';
+    x.beginPath();
+    x.moveTo(0, 365);
+    x.lineTo(90, 300);
+    x.lineTo(170, 365);
+    x.fill();
+    x.fillRect(80, 232, 20, 90);
+    x.fillStyle = '#f4f0e6';
+    x.font = 'bold 40px sans-serif';
+    x.textAlign = 'center';
+    x.fillText('SODIUM', 250, 74);
+    x.fillText('WEATHER', 250, 116);
+    return c.toDataURL('image/png');
+}
+
+const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'idle', 'nosignal'];
+
+export function createDemo(name, onState) {
+    const kind = NAMES.indexOf(name) >= 0 ? name : '1';
+    const art = cover();
+    const sources = [{ id: 'spotify', label: 'SPOTIFY' }, { id: 'vlc', label: 'VLC' }];
+    const s = {
+        status: 'playing',
+        source: sources[kind === 'cd' ? 1 : 0],
+        sources,
+        track: {
+            id: kind, title: 'Glasswing Over Harbour Nine', artist: 'Marlowe Vantick',
+            album: 'Sodium Weather', number: 4, total: null, durationMs: 214000,
+        },
+        positionMs: 74000,
+        artVersion: 'demo',
+        artUrl: art,
+        lyrics: { state: 'synced', lines: LINES.map((text, i) => ({ t: 8000 + i * 9500, text })) },
+        volume: 0.62,
+        muted: false,
+        isCd: false,
+    };
+    if (kind === 'long') {
+        s.track.title = 'Der lange Weg zurück über die schlafenden Straßen – “Ñandú” (Épilogue pour un phare éteint, versão ao vivo)';
+        s.track.artist = '灯台の合唱団';
+        s.track.album = 'Ça ira très bien: l’été où j’ai oublié l’heure';
+        s.lyrics.lines[7].text = 'Hold the signal, hold it perfectly still for as long as the longest night of the winter will let you';
+    } else if (kind === 'plain') {
+        s.lyrics = { state: 'plain', lines: LINES.map(text => ({ text })) };
+    } else if (kind === 'noart') {
+        s.artVersion = null;
+        s.artUrl = null;
+    } else if (kind === 'nolyrics') {
+        s.lyrics = { state: 'none', lines: [] };
+    } else if (kind === 'instrumental') {
+        s.lyrics = { state: 'instrumental', lines: [] };
+    } else if (kind === 'cd') {
+        s.isCd = true;
+        s.track.total = 12;
+    } else if (kind === 'idle') {
+        Object.assign(s, {
+            status: 'none', source: null, sources: [], track: null, positionMs: 0,
+            artVersion: null, artUrl: null, lyrics: { state: 'none', lines: [] },
+        });
+    }
+
+    let since = performance.now();
+    function send() {
+        onState(JSON.parse(JSON.stringify(s)));
+    }
+    function position() {
+        const moved = s.status === 'playing' ? performance.now() - since : 0;
+        return s.track ? Math.min(s.track.durationMs, s.positionMs + moved) : 0;
+    }
+    return {
+        offline: kind === 'nosignal',
+        start: send,
+        seek(ms) {
+            s.positionMs = ms;
+            since = performance.now();
+        },
+        command(cmd) {
+            s.positionMs = position();
+            since = performance.now();
+            if (cmd.action === 'volume') {
+                s.volume = Math.min(1, Math.max(0, s.volume + cmd.delta));
+            } else if (s.track && cmd.action === 'playpause') {
+                s.status = s.status === 'playing' ? 'paused' : 'playing';
+            } else if (cmd.action === 'source' && s.sources.length) {
+                s.source = s.sources[(s.sources.findIndex(x => x.id === s.source.id) + 1) % s.sources.length];
+            } else if (s.track) {
+                s.positionMs = 0;
+                if (cmd.action !== 'back')
+                    s.track.number += cmd.action === 'next' ? 1 : -1;
+                s.track.id = `${kind}-${s.track.number}`;
+            }
+            send();
+        },
+    };
+}
