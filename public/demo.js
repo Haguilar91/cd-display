@@ -47,7 +47,7 @@ function cover() {
     return c.toDataURL('image/png');
 }
 
-const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'idle', 'nosignal'];
+const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'notitles', 'idle', 'nosignal'];
 
 export function createDemo(name, onState) {
     const kind = NAMES.indexOf(name) >= 0 ? name : '1';
@@ -55,7 +55,7 @@ export function createDemo(name, onState) {
     const sources = [{ id: 'spotify', label: 'SPOTIFY' }, { id: 'vlc', label: 'VLC' }];
     const s = {
         status: 'playing',
-        source: sources[kind === 'cd' ? 1 : 0],
+        source: sources[kind === 'cd' || kind === 'notitles' ? 1 : 0],
         sources,
         track: {
             id: kind, title: 'Glasswing Over Harbour Nine', artist: 'Marlowe Vantick',
@@ -86,6 +86,10 @@ export function createDemo(name, onState) {
     } else if (kind === 'cd') {
         s.isCd = true;
         s.track.total = 12;
+    } else if (kind === 'notitles') {
+        Object.assign(s.track, { title: 'Track 04', artist: '', album: '', total: 12 });
+        Object.assign(s, { isCd: true, titlesPending: true, muted: true, artVersion: null, artUrl: null,
+            lyrics: { state: 'none', lines: [] } });
     } else if (kind === 'idle') {
         Object.assign(s, {
             status: 'none', source: null, sources: [], track: null, positionMs: 0,

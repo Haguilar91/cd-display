@@ -75,7 +75,12 @@ test('the drive is read once per disc and again when the disc changes', async ()
     let reads = 0;
     let toc = TOC;
     const cd = createCd({
-        exec: async () => { reads++; return { ok: true, stdout: '', stderr: cdparanoia(toc) }; },
+        exec: async cmd => {
+            if (cmd !== 'cdparanoia')
+                return { ok: false, stdout: '', stderr: '' };
+            reads++;
+            return { ok: true, stdout: '', stderr: cdparanoia(toc) };
+        },
         fetch: async () => ({ status: 200, text: async () => JSON.stringify(release) }),
         readFile: async () => '100\n',
     });

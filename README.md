@@ -15,6 +15,7 @@ Node 26, `playerctl`, `wpctl` (PipeWire). For audio CDs, `cdparanoia`. For the v
     node server.js            # then open http://localhost:8790/
     node server.js --port 9000
     node server.js --no-lyrics
+    node server.js --offline  # no online lookups at all
     node --test               # tests, no players or network needed
 
 The server listens on 127.0.0.1 only. It does not start at login.
@@ -42,7 +43,7 @@ Wheel up or right turns the volume up. All input mapping is in `public/input.js`
 | `?debug=1` | Overlay with raw key, wheel and pointer events and the action taken |
 | `?rotate=90` or `270` | For a 480x800 screen mounted upright |
 | `?view=cd`, `art`, `lyrics`, `viz` | Start in that view |
-| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `idle`, `nosignal` |
+| `?demo=1` | Made-up sample data, no server state needed. Also `long`, `plain`, `noart`, `nolyrics`, `instrumental`, `cd`, `notitles`, `idle`, `nosignal` |
 | `?vizscale=0.6` | Visualizer render size, 0.25 to 1; lowered automatically if frames are slow |
 | `?demo=1&t=90&overlay=volume` | Demo position in seconds; `overlay` is `volume` or `source` |
 
@@ -69,14 +70,28 @@ The visualizer page `viz.html` runs in a frame and is the only page allowed to c
 
 ## What is sent online
 
-- **MusicBrainz** (audio CDs only): the disc ID computed from the track layout.
-- **Cover Art Archive** (audio CDs only): the matched release ID, to download the cover.
-- **LRCLIB**: title, artist, album and duration of each song, to find lyrics. Turn this off with
-  `--no-lyrics`.
+- **MusicBrainz**, audio CDs: the disc ID computed from the track layout. If MusicBrainz cannot be
+  reached, the page shows `NO TITLES YET` and the service tries again about once a minute while
+  that disc is shown.
+- **MusicBrainz**, other music without usable art: the artist and album name, to search for the
+  cover. Only when the player gives no working art and there is no cover image in the file's folder.
+- **Cover Art Archive**: the matched release or release group ID, to download the cover.
+- **LRCLIB**: title, artist, album and duration of each song, to find lyrics.
 - **Cover downloads**: whatever `http(s)` address the media player gives for its artwork.
 
-Requests identify themselves only as `cd-display/1.0`. These lookups happen while the server runs,
-whether or not the page is open. Nothing is written to disk by the server.
+MusicBrainz gets at most one request a second. Requests identify themselves only as
+`cd-display/1.0`. These lookups happen while the server runs, whether or not the page is open.
+Nothing is written to disk by the server.
+
+- `--no-lyrics` turns off LRCLIB only.
+- `--offline` turns off every online request: lyrics, disc names, cover search and downloads,
+  including artwork addresses given by the player.
+
+Cover images read from disk (art the player saved locally, or `cover`, `folder` or `front`
+`.jpg`/`.jpeg`/`.png` next to a music file) work offline too.
+
+The CD's track list is read with the kernel's ioctls (`lib/toc.py`, using `/usr/bin/python3`);
+`cdparanoia` is only a fallback.
 
 ## Known limits
 
@@ -87,7 +102,8 @@ whether or not the page is open. Nothing is written to disk by the server.
   `public/input.js`.
 - The page is served to this computer only, so the Car Thing will need its own way to reach it.
 - A CD with a data track may not be recognised by MusicBrainz. Box sets may show the box cover.
-- Reading a new disc's track list uses the drive while the player is using it.
+- If the kernel cannot give the track list, `cdparanoia` reads it, which uses the drive while the
+  player is using it.
 - Art is not loaded from local or private network addresses.
 - Titles in scripts outside the built-in dot font (for example Japanese or Cyrillic) use a system
   font.

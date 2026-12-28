@@ -41,6 +41,7 @@ test('late art is discarded and state changes do not repeat lyrics every second'
     const events = [];
     app.subscribe(event => events.push(event));
     app.setPlayers(song('First', { art: 'https://example.com/1' }));
+    await wait();
     app.setPlayers(song('Second', { art: 'https://example.com/2' }));
     loads[0].resolve({ body: Buffer.from('1'), type: 'image/png' });
     await wait();

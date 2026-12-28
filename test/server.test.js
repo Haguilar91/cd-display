@@ -53,8 +53,9 @@ test('no path traversal', () => {
 });
 
 test('options', () => {
-    assert.deepEqual(parseArgs([]), { port: 8790, lyrics: true });
-    assert.deepEqual(parseArgs(['--port', '9000', '--no-lyrics']), { port: 9000, lyrics: false });
+    assert.deepEqual(parseArgs([]), { port: 8790, lyrics: true, offline: false });
+    assert.deepEqual(parseArgs(['--port', '9000', '--no-lyrics']), { port: 9000, lyrics: false, offline: false });
+    assert.equal(parseArgs(['--offline']).offline, true);
     assert.throws(() => parseArgs(['--port', 'x']));
     assert.throws(() => parseArgs(['--host=0.0.0.0']));
 });

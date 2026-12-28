@@ -350,6 +350,7 @@ function render() {
     lit('leg-pause', status === 'paused');
     lit('leg-cd', connected && S && S.isCd);
     lit('leg-stop', status === 'stopped');
+    $('leg-titles').hidden = !(connected && S && S.titlesPending);
     setText('leg-source', connected && S && S.source ? S.source.label : '');
     const volume = connected && S && typeof S.volume === 'number' ? Math.round(S.volume * 100) : null;
     lit('leg-vol', volume !== null);

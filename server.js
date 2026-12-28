@@ -201,10 +201,12 @@ export function createServer({ app, audio = null, root = PUBLIC, heartbeat = 500
 }
 
 export function parseArgs(argv) {
-    const options = { port: 8790, lyrics: true };
+    const options = { port: 8790, lyrics: true, offline: false };
     for (let i = 0; i < argv.length; i++) {
         if (argv[i] === '--no-lyrics') {
             options.lyrics = false;
+        } else if (argv[i] === '--offline') {
+            options.offline = true;
         } else if (argv[i] === '--port' || argv[i].startsWith('--port=')) {
             const port = Number(argv[i] === '--port' ? argv[++i] : argv[i].slice(7));
             if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -222,10 +224,10 @@ function main() {
     try {
         options = parseArgs(process.argv.slice(2));
     } catch (e) {
-        console.error(`${e.message}\nUsage: node server.js [--port N] [--no-lyrics]`);
+        console.error(`${e.message}\nUsage: node server.js [--port N] [--no-lyrics] [--offline]`);
         process.exit(2);
     }
-    const app = createApp({ exec, lyricsEnabled: options.lyrics });
+    const app = createApp({ exec, lyricsEnabled: options.lyrics, online: !options.offline });
     const watcher = createWatcher({
         exec,
         onPlayers: (players, at) => app.setPlayers(players, at),
@@ -240,7 +242,7 @@ function main() {
     });
     server.listen(options.port, '127.0.0.1', () => {
         watcher.start();
-        console.log(`CD Display on http://localhost:${options.port}/${options.lyrics ? '' : ' (lyrics off)'}`);
+        console.log(`CD Display on http://localhost:${options.port}/${options.offline ? ' (offline)' : options.lyrics ? '' : ' (lyrics off)'}`);
     });
     // Commands should be reflected quickly.
     server.on('request', req => {
