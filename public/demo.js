@@ -48,7 +48,7 @@ function cover() {
 }
 
 const NAMES = ['1', 'long', 'plain', 'noart', 'nolyrics', 'instrumental', 'cd', 'cd20', 'notitles', 'paused', 'stopped', 'noseek', 'idle', 'nosignal', 'rip', 'ripplay', 'ripdone', 'ripfail',
-    'ripready', 'riparmed', 'ripdimmed', 'ripidle', 'riptrack'];
+    'cdonly', 'ripready', 'riparmed', 'ripdimmed', 'ripidle', 'riptrack'];
 
 function ripping(art) {
     return {
@@ -95,9 +95,11 @@ export function createDemo(name, onState) {
         s.lyrics = { state: 'none', lines: [] };
     } else if (kind === 'instrumental') {
         s.lyrics = { state: 'instrumental', lines: [] };
-    } else if (kind === 'cd' || kind === 'cd20' || kind === 'ripready' || kind === 'riparmed' || kind === 'ripdimmed') {
+    } else if (kind === 'cd' || kind === 'cd20' || kind === 'cdonly' || kind === 'ripready' || kind === 'riparmed' || kind === 'ripdimmed') {
         s.isCd = true;
         s.track.total = kind === 'cd20' ? 20 : 12;
+        if (kind === 'cdonly') // no CD Mode extension, as for most people
+            s.ripControl = { available: false, reason: 'no-extension', disc: true, installed: false, ripper: '' };
         if (kind === 'ripdimmed')
             refuse('no-extension');
         if (kind === 'cd20')

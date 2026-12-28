@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { bundleFiles } from './build.js';
 
+// 4-visualizer.png is docs/images/visualizer.png: which preset runs is chance, so it was picked by eye.
 const SHOTS = [
-    ['1-cd', 'demo=cd'], ['2-art', 'demo=1&view=art'], ['3-lyrics', 'demo=1&view=lyrics&t=62'],
-    ['4-visualizer', 'demo=1&view=viz'], ['5-rip', 'demo=rip&view=rip'],
+    ['1-cd', 'demo=cdonly'], ['2-art', 'demo=1&view=art'], ['3-lyrics', 'demo=1&view=lyrics&t=54'],
+    ['5-rip', 'demo=rip&view=rip'],
 ];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 

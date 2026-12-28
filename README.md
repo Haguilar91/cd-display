@@ -209,10 +209,11 @@ It has the same app id as the sideloaded webapp, so it replaces it. To go back, 
 
 | Command | What it does |
 |---|---|
-| `node store/shots.js` | Retakes the screenshots from demo mode (needs Chromium) |
+| `node store/shots.js` | Retakes the screenshots, except the visualizer, from demo mode (needs Chromium) |
 | `node store/build.js` | Builds the static store site into `dist/store/`; publishes nothing |
 
-The store test runs the extension under Node with a stand-in for Deno, against a fake daemon.
+The store tests run the extension against a fake daemon: under Node with a stand-in for Deno, and
+under the real Deno where one is found (`DENO`, the `PATH`, or the copy bridgething downloads).
 
 ## License
 

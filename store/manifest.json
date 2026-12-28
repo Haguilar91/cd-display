@@ -2,7 +2,7 @@
   "id": "01a2bb0a-9b10-7a5d-abd0-02c6c6da89be",
   "name": "CD Display",
   "version": "0.2.0",
-  "description": "A 90s CD player display for the music on your PC: cover art, lyrics, visualizer and rip status. Linux only, with the bridgething desktop app.",
+  "description": "A 90s CD player display for the music on your PC: cover art, synced lyrics, visualizer and CD rip status. Linux only: needs the bridgething desktop app and playerctl. Rip status needs the CD Mode GNOME extension.",
   "icon": "icon.svg",
   "config": [],
   "permissions": [],
