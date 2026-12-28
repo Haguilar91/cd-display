@@ -15,7 +15,7 @@
     "voice": false
   },
   "extension": {
-    "entry": "extension/main.js",
+    "entry": "extension/desktop/main.js",
     "api": 1,
     "permissions": [
       "run:playerctl",
@@ -43,6 +43,7 @@
       "env:XDG_CACHE_HOME",
       "env:DBUS_SESSION_BUS_ADDRESS",
       "env:LANG",
+      "env:NODE_V8_COVERAGE",
       "sys:uid"
     ]
   }

@@ -84,12 +84,15 @@ globalThis.fetch = async url => {
 /** The bundle, as installed, plus fake programs; without: leave these programs out. */
 export async function workspace({ without = [] } = {}) {
     const dir = await mkdtemp(join(tmpdir(), 'cdd-store-'));
-    const app = join(dir, 'app');
+    const app = join(dir, 'app');   // on the device: everything
+    const host = join(dir, 'host'); // on the computer: the desktop app unpacks extension/ only
     for (const { name, data } of await bundleFiles()) {
-        await mkdir(dirname(join(app, name)), { recursive: true });
-        await writeFile(join(app, name), data);
+        for (const root of name.startsWith('extension/') ? [app, host] : [app]) {
+            await mkdir(dirname(join(root, name)), { recursive: true });
+            await writeFile(join(root, name), data);
+        }
     }
-    await writeFile(join(app, 'package.json'), '{"type":"module"}'); // Node needs telling; Deno does not
+    await writeFile(join(host, 'package.json'), '{"type":"module"}'); // Node needs telling; Deno does not
     await writeFile(join(dir, 'shim.mjs'), SHIM);
     const bin = join(dir, 'bin');
     await mkdir(bin);
@@ -111,7 +114,7 @@ export async function workspace({ without = [] } = {}) {
     }));
     await player();
     return {
-        dir, app, bin, player,
+        dir, app, host, bin, player,
         read: name => readFile(join(dir, name), 'utf8'),
         cdMode: () => writeFile(join(dir, 'cdmode'), ''),
         remove: () => rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
@@ -162,6 +165,18 @@ function wsReader(socket, onText) {
     });
 }
 
+async function denoFlags(space) {
+    const manifest = JSON.parse(await readFile(join(space.app, 'manifest.json'), 'utf8'));
+    const kinds = {};
+    for (const permission of manifest.extension.permissions) {
+        const [, kind, scope] = /^(\w+):(.+)$/.exec(permission);
+        if (kind === 'net')
+            continue; // tests stay offline
+        (kinds[kind] ??= []).push(scope.replace(/^~/, space.dir));
+    }
+    return Object.entries(kinds).map(([kind, scopes]) => `--allow-${kind}=${scopes.join(',')}`);
+}
+
 /** The daemon and the extension host in one. */
 export async function fakeBridge(space) {
     const DEVICE = 'car-thing';
@@ -199,9 +214,13 @@ export async function fakeBridge(space) {
         fromPage(data) {
             host.write({ t: 'device.message', device: DEVICE, message: data });
         },
-        async start(env = {}) {
-            child = spawn(process.execPath, ['--import', pathToFileURL(join(space.dir, 'shim.mjs')).href, 'extension/main.js'], {
-                cwd: space.app,
+        /** With deno: the real thing under the manifest's permissions, as the desktop app runs it. */
+        async start(env = {}, { deno } = {}) {
+            const command = deno
+                ? [deno, ['run', '--no-prompt', '--cached-only', ...await denoFlags(space), 'extension/desktop/main.js']]
+                : [process.execPath, ['--import', pathToFileURL(join(space.dir, 'shim.mjs')).href, 'extension/desktop/main.js']];
+            child = spawn(...command, {
+                cwd: space.host,
                 env: { PATH: space.bin, HOME: space.dir, XDG_RUNTIME_DIR: space.dir, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent', ...env },
                 stdio: ['pipe', 'pipe', 'pipe'],
             });

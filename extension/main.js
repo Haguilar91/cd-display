@@ -9,7 +9,7 @@ import { createRip } from '../lib/rip.js';
 import { createRipControl } from '../lib/ripcontrol.js';
 import { runHost } from './host.js';
 import { createService } from './service.js';
-import { createSystem, discReader, readEnv } from './system.js';
+import { createSystem, discReader, fetchGet, readEnv } from './system.js';
 
 const linux = Deno.build.os === 'linux';
 
@@ -26,8 +26,9 @@ function start(host) {
             const { exec, spawn } = system;
             const musicbrainzFetch = rateLimited(globalThis.fetch);
             const home = readEnv('HOME') || '';
+            const loadArt = createArtLoader({ get: fetchGet });
             const rip = createRip({
-                exec, fetch: musicbrainzFetch, loadArt: createArtLoader(),
+                exec, fetch: musicbrainzFetch, loadArt,
                 runtimeDir: readEnv('XDG_RUNTIME_DIR') || '',
                 cacheDir: readEnv('XDG_CACHE_HOME') || join(home, '.cache'),
                 uid: Deno.uid(),
@@ -37,7 +38,7 @@ function start(host) {
             const ripControl = createRipControl({ exec, busy: rip.busy, installedPaths: [] });
             // No cover images from the music's folder: that would need permission to read every file.
             const app = createApp({
-                exec, rip, ripControl, musicbrainzFetch, readFile: discReader(exec),
+                exec, rip, ripControl, loadArt, musicbrainzFetch, readFile: discReader(exec),
                 findFolderArt: async () => [],
             });
             const watcher = createWatcher({

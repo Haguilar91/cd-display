@@ -72,3 +72,24 @@ export const discReader = exec => async path => {
         throw new Error('no disc information');
     return `${found.join(' ')}\n`;
 };
+
+/**
+ * One GET without following redirects, for lib/art.js. Deno's node:https checks permissions
+ * against the resolved address, not the host name, and throws where nothing can catch it.
+ * fetch checks the name, so the manifest's net list decides what can be reached.
+ */
+export async function fetchGet(url, { signal }) {
+    const res = await fetch(url, { signal, redirect: 'manual', headers: { 'User-Agent': 'cd-display/1.0' } });
+    const chunks = async function* () {
+        if (res.body)
+            yield* res.body;
+    };
+    return {
+        status: res.status,
+        headers: Object.fromEntries(res.headers),
+        body: {
+            [Symbol.asyncIterator]: chunks,
+            destroy: () => res.body && !res.body.locked && res.body.cancel().catch(() => {}),
+        },
+    };
+}

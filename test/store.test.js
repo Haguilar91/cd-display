@@ -1,10 +1,11 @@
 // The store version end to end: the built bundle in headless Chromium, the extension under
-// Node with a stand-in for Deno, and a fake daemon between them. Deno itself is not used.
+// Node with a stand-in for Deno, and a fake daemon between them. The real Deno is
+// used by one test, when DENO, the PATH or bridgething's own copy has it.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
@@ -20,6 +21,19 @@ const noChromium = (() => {
     } catch {
         return 'no Chromium';
     }
+})();
+
+const deno = await (async () => {
+    const runtime = join(homedir(), '.local/share/bridgething/runtime');
+    const own = (await readdir(runtime).catch(() => [])).filter(n => /^deno-\d/.test(n)).sort().map(n => join(runtime, n, 'deno'));
+    return [process.env.DENO, 'deno', ...own].filter(Boolean).find(path => {
+        try {
+            execFileSync(path, ['--version'], { stdio: 'ignore' });
+            return true;
+        } catch {
+            return false;
+        }
+    });
 })();
 
 const hello = { v: 1, t: 'hello', sid: 's', full: true };
@@ -115,13 +129,16 @@ test('the site is reproducible and its catalog matches the files', async t => {
         await readFile(join(first.out, url.slice(url.indexOf('/cd-display/') + 12)));
     const files = await bundleFiles();
     const names = files.map(f => f.name);
-    for (const name of ['manifest.json', 'index.html', 'icon.svg', 'extension/main.js', 'lib/toc.py', 'LICENSE', 'THIRD-PARTY.md'])
+    for (const name of ['manifest.json', 'index.html', 'icon.svg', 'extension/desktop/main.js', 'extension/lib/toc.py', 'LICENSE', 'THIRD-PARTY.md'])
         assert.ok(names.includes(name), name);
     assert.match(String(files.find(f => f.name === 'index.html').data), /name="cd-transport" content="forward"/);
     // Every import inside the bundle is there.
-    for (const { name, data } of files.filter(f => /^(extension|lib)\/.*\.js$/.test(f.name))) {
-        for (const [, from] of String(data).matchAll(/from '(\.[^']+)'/g))
-            assert.ok(names.includes(new URL(from, `file:///${name}`).pathname.slice(1)), `${name}: ${from}`);
+    for (const { name, data } of files.filter(f => /^extension\/.*\.js$/.test(f.name))) {
+        for (const [, from] of String(data).matchAll(/from '(\.[^']+)'/g)) {
+            const target = new URL(from, `file:///${name}`).pathname.slice(1);
+            // The desktop app unpacks extension/ and nothing else.
+            assert.ok(target.startsWith('extension/') && names.includes(target), `${name}: ${from}`);
+        }
         assert.doesNotMatch(String(data), /console\.log/, name); // stdout is the protocol's
     }
     assert.equal(inflateRawSync(archive.subarray(30 + archive.readUInt16LE(26), 30 + archive.readUInt16LE(26) + archive.readUInt32LE(18))).length,
@@ -134,6 +151,22 @@ const hidden = (b, id) => b.run(`document.getElementById(${JSON.stringify(id)}).
 const artShown = b => b.run('(i => !i.hidden && i.src.startsWith("blob:") && i.naturalWidth === 96)(document.getElementById("disc-art"))');
 const kinds = (bridge, t) => bridge.link.sent.filter(s => s.message.data?.t === t);
 const audioFrames = (bridge, since) => bridge.link.sent.filter(s => s.at >= since && s.bytes && s.bytes[1] === 1);
+
+test('the extension runs under the real Deno with only the manifest\'s permissions', { skip: !deno && 'no Deno', timeout: 30000 }, async t => {
+    const space = await workspace();
+    t.after(() => space.remove());
+    const bridge = await fakeBridge(space);
+    t.after(() => bridge.close());
+    await bridge.host.start({ DENO_DIR: join(space.dir, 'deno'), DENO_NO_UPDATE_CHECK: '1', NO_COLOR: '1' }, { deno });
+    bridge.host.fromPage({ encoding: 'json', data: hello });
+    await until(() => kinds(bridge, 'state').some(s => s.message.data.state.track?.title === 'Test Song'), 'the track');
+    bridge.host.fromPage({ encoding: 'json', data: { v: 1, t: 'cmd', sid: 's', id: 1, command: { action: 'next' } } });
+    await until(async () => /-p vlc next/.test(await space.read('commands')), 'next');
+    bridge.host.fromPage({ encoding: 'json', data: { v: 1, t: 'audio', sid: 's', on: true } });
+    await until(() => audioFrames(bridge, 0).length >= 3, 'sound');
+    assert.equal(await bridge.host.stop(), 0);
+    assert.doesNotMatch(bridge.logs.join('\n'), /Requires (run|env|sys) access|Uncaught|Module not found/);
+});
 
 test('store version end to end', { skip: noChromium, timeout: 180000 }, async t => {
     const space = await workspace();

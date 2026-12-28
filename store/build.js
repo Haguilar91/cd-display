@@ -42,7 +42,9 @@ const csp = value => `<meta http-equiv="Content-Security-Policy" content="${valu
 export async function bundleFiles() {
     const files = new Map();
     const add = async (name, path) => files.set(name, await readFile(path));
-    for (const [folder, prefix] of [['public', ''], ['lib', 'lib/'], ['extension', 'extension/']]) {
+    // The desktop app unpacks only extension/, so everything the computer half needs goes there.
+    // desktop/ and lib/ stay side by side, as in the repository, so imports need no rewriting.
+    for (const [folder, prefix] of [['public', ''], ['lib', 'extension/lib/'], ['extension', 'extension/desktop/']]) {
         for (const path of await walk(join(ROOT, folder)))
             await add(prefix + relative(join(ROOT, folder), path), path);
     }
