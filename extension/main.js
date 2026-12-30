@@ -1,8 +1,10 @@
-// CD Display's desktop half: run by bridgething's desktop app under Deno. Linux only.
+// CD Display's desktop half: run by bridgething's desktop app under Deno. On Linux it watches the
+// players itself. Elsewhere it starts, runs no program and only looks up lyrics when asked.
 import { join } from 'node:path';
 import { createApp } from '../lib/app.js';
 import { createArtLoader } from '../lib/art.js';
 import { createAudioCapture } from '../lib/audio.js';
+import { canLookUp, createLyrics } from '../lib/lyrics.js';
 import { rateLimited } from '../lib/musicbrainz.js';
 import { createWatcher } from '../lib/players.js';
 import { createRip } from '../lib/rip.js';
@@ -54,7 +56,9 @@ function start(host) {
     }
 
     log('info', `CD Display extension on ${Deno.build.os}`);
-    return createService({ host, createRuntime, problem: () => ({ linux, missing: system.missing() }) });
+    const lyrics = createLyrics();
+    const findLyrics = async query => (canLookUp(query) ? lyrics.get(query) : { state: 'none', lines: [] });
+    return createService({ host, createRuntime, findLyrics, problem: () => ({ linux, missing: system.missing() }) });
 }
 
 await runHost({ readable: Deno.stdin.readable, writable: Deno.stdout.writable, start });

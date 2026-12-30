@@ -1,6 +1,6 @@
 {
   "name": "CD Display",
-  "description": "A 90s CD player display for the music playing on your Linux PC.",
+  "description": "A 90s CD player display for the music playing on your computer.",
   "base_url": "https://hectoraguilar.dev/cd-display",
   "homepage": "https://github.com/Haguilar91/cd-display"
 }

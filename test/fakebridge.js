@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { deflateSync, crc32 } from 'node:zlib';
 import { bundleFiles } from '../store/build.js';
+import { fakeDaemon } from './fakedaemon.js';
 import { record } from './helpers.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
@@ -178,7 +179,8 @@ async function denoFlags(space) {
 }
 
 /** The daemon and the extension host in one. */
-export async function fakeBridge(space) {
+export async function fakeBridge(space, { profile = 'linux' } = {}) {
+    const daemon = fakeDaemon(profile, { cover: png() });
     const DEVICE = 'car-thing';
     const pages = new Set();
     const bad = [];
@@ -281,12 +283,20 @@ export async function fakeBridge(space) {
         const accept = createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
         socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
         pages.add(socket);
-        socket.on('close', () => pages.delete(socket));
-        socket.on('error', () => pages.delete(socket));
+        const client = { send: text => socket.write(wsFrame(text)) };
+        const gone = () => {
+            pages.delete(socket);
+            daemon.leave(client);
+        };
+        socket.on('close', gone);
+        socket.on('error', gone);
+        daemon.join(client);
         wsReader(socket, text => {
             const m = JSON.parse(text);
+            if (m.data.type !== 'forward')
+                return daemon.receive(client, m) || bad.push(text);
             // As the daemon reads it: a forward event from the active webapp.
-            if (!/^[0-9a-f-]{36}$/.test(m.id) || m.meta.kind !== 'event' || m.data.type !== 'forward')
+            if (!/^[0-9a-f-]{36}$/.test(m.id) || m.meta.kind !== 'event')
                 return bad.push(text);
             if (!link.dropFromPage)
                 host.fromPage(m.data.data);
@@ -295,7 +305,7 @@ export async function fakeBridge(space) {
     await new Promise(done => server.listen(0, '127.0.0.1', done));
 
     return {
-        host, link, bad, logs,
+        host, link, bad, logs, daemon,
         url: `http://127.0.0.1:${server.address().port}/`,
         async close() {
             await host.stop();

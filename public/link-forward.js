@@ -14,14 +14,14 @@ export const WAITING = { title: 'CONNECT TO PC', text: 'OPEN BRIDGETHING ON YOUR
 
 const uuid = () => crypto.randomUUID();
 
-export function createForwardLink() {
-    let socket = null;
+export function createForwardLink(daemon) {
+    let lyricsId = 0;
+    const lookups = new Map(); // lyrics id -> resolve
     let on = null;
     let sid = '';
     let epoch = '';
     let heard = 0;
     let refreshed = 0;
-    let blocked = null;   // {title, text} when this computer cannot do it at all
     let missing = [];
     let commandId = 0;
     let artId = 0;
@@ -35,14 +35,8 @@ export function createForwardLink() {
     const art = { art: picture('art'), rip: picture('rip') };
 
     function send(message) {
-        if (!socket || socket.readyState !== 1)
-            return false;
-        socket.send(JSON.stringify({
-            id: uuid(),
-            meta: { kind: 'event' },
-            data: { type: 'forward', data: { encoding: 'json', data: Object.assign({ v: PROTOCOL, sid }, message) } },
-        }));
-        return true;
+        const data = Object.assign({ v: PROTOCOL, sid }, message);
+        return daemon.send({ type: 'forward', data: { encoding: 'json', data } }, 'event');
     }
 
     /* ---------- cover art, in chunks ---------- */
@@ -132,7 +126,7 @@ export function createForwardLink() {
     }
 
     function publish() {
-        if (!state || blocked)
+        if (!state)
             return;
         const next = Object.assign({}, state);
         const trackId = next.track ? next.track.id : '';
@@ -166,15 +160,8 @@ export function createForwardLink() {
 
     function problem(m) {
         missing = Array.isArray(m.missing) ? m.missing.map(String) : [];
-        if (m.linux === false)
-            blocked = { title: 'LINUX ONLY', text: 'This app needs a PC running Linux' };
-        else if (missing.indexOf('playerctl') >= 0)
-            blocked = { title: 'NO PLAYERCTL', text: 'Install playerctl on your PC' };
-        else
-            blocked = null;
-        if (blocked)
-            on.lost(blocked);
-        on.problem(blocked || !missing.length ? '' : `MISSING ON YOUR PC: ${missing.join(', ')}`);
+        on.computer({ linux: m.linux !== false, missing });
+        on.problem(missing.length ? `MISSING ON YOUR PC: ${missing.join(', ')}` : '');
     }
 
     function json(m) {
@@ -203,14 +190,18 @@ export function createForwardLink() {
             if (newer('position', m.seq) && state && state.track && state.track.id === p.trackId && state.status === p.status) {
                 state.positionMs = p.positionMs;
                 stateAt = performance.now();
-                if (!blocked)
-                    on.position(p);
+                on.position(p);
             }
         } else if (m.t === 'rip') {
             if (newer('rip', m.seq)) {
                 ripState = m.rip;
-                if (!blocked)
-                    on.rip(decorate(ripState));
+                on.rip(decorate(ripState));
+            }
+        } else if (m.t === 'found') {
+            const resolve = lookups.get(m.id);
+            if (resolve && typeof m.state === 'string' && Array.isArray(m.lines)) {
+                lookups.delete(m.id);
+                resolve({ state: m.state, lines: m.lines });
             }
         } else if (m.t === 'result') {
             const call = waiting.get(m.id);
@@ -241,7 +232,7 @@ export function createForwardLink() {
             const rip = art.rip.chunk(id, index, count, bytes[10], part);
             if (art.art.chunk(id, index, count, bytes[10], part) || rip) {
                 publish();
-                if (rip && ripState && !blocked)
+                if (rip && ripState)
                     on.rip(decorate(ripState));
             }
         }
@@ -257,7 +248,7 @@ export function createForwardLink() {
         art.rip.reset();
         waiting.forEach(call => call.reject(new Error('link lost')));
         waiting.clear();
-        on.lost(blocked || WAITING);
+        on.lost(WAITING);
     }
 
     function hello(full) {
@@ -266,43 +257,55 @@ export function createForwardLink() {
         send({ t: 'hello', full });
     }
 
-    function open() {
-        sid = uuid();
-        socket = new WebSocket(`ws://${location.host}/`);
-        socket.onopen = () => hello(true);
-        socket.onmessage = event => {
-            if (typeof event.data !== 'string')
-                return;
-            let message;
-            try {
-                message = JSON.parse(event.data);
-            } catch (e) {
-                return;
-            }
-            const data = message && message.data;
-            if (!data || data.type !== 'forward' || !data.data)
-                return;
-            if (data.data.encoding === 'json')
-                json(data.data.data);
-            else if (data.data.encoding === 'binary' && Array.isArray(data.data.data))
-                binary(Uint8Array.from(data.data.data));
-        };
-        socket.onclose = () => {
-            drop();
-            setTimeout(open, 1000);
-        };
+    function receive(data) {
+        if (data.type !== 'forward' || !data.data)
+            return;
+        if (data.data.encoding === 'json')
+            json(data.data.data);
+        else if (data.data.encoding === 'binary' && Array.isArray(data.data.data))
+            binary(Uint8Array.from(data.data.data));
     }
 
     function connect(handlers) {
         on = handlers;
-        on.lost(WAITING);
-        open();
+        sid = uuid();
+        daemon.onMessage(receive);
+        daemon.onOpen(() => {
+            sid = uuid();
+            hello(true);
+        });
+        daemon.onClose(drop);
         setInterval(() => {
             const now = performance.now();
             if (heard && now - heard > SILENCE_MS)
                 drop();
             hello(!state || now - refreshed > REFRESH_MS);
         }, HELLO_MS);
+    }
+
+    /** Forget everything heard, e.g. because another computer now answers. */
+    function restart() {
+        sid = uuid();
+        drop();
+    }
+
+    /** Lyrics looked up by the computer, for a track the daemon has none for. */
+    function findLyrics(query) {
+        const id = ++lyricsId;
+        return new Promise((resolve, reject) => {
+            if (!heard || !send(Object.assign({ t: 'lyrics', id }, query))) {
+                reject(new Error('no extension'));
+                return;
+            }
+            const timer = setTimeout(() => {
+                lookups.delete(id);
+                reject(new Error('no answer'));
+            }, 25000);
+            lookups.set(id, found => {
+                clearTimeout(timer);
+                resolve(found);
+            });
+        });
     }
 
     /* ---------- commands and audio ---------- */
@@ -386,6 +389,8 @@ export function createForwardLink() {
 
     return {
         connect,
+        restart,
+        lyrics: findLyrics,
         send: command => call(command, 4000).catch(() => {}),
         startRip: () => call({ action: 'rip' }, 10000),
         audio,

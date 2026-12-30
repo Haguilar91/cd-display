@@ -7,17 +7,17 @@ import { createVisualizerView } from './vizview.js';
 import { createRipView, ripReadout } from './ripview.js';
 import { createRipKey, ripAnswer } from './ripkey.js';
 import { createHttpLink } from './link-http.js';
-import { createForwardLink } from './link-forward.js';
+import { createStoreLink } from './link-store.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const rotate = params.get('rotate') === '90' ? 90 : params.get('rotate') === '270' ? 270 : 0;
 const frame = params.get('frame') === '1';
-// Which way to the computer is fixed when the page is built: a web server, or the store version's
-// forward messages (its index.html says so).
+// Which kind of page this is is fixed when it is built: served by a web server, or from the store
+// version (its index.html says so), which picks its own way to the computer.
 const transport = document.querySelector('meta[name="cd-transport"]');
 const forwarding = Boolean(transport && transport.content === 'forward');
-const link = forwarding ? createForwardLink() : createHttpLink();
+const link = forwarding ? createStoreLink() : createHttpLink();
 const device = forwarding || params.get('device') === '1'; // on the Car Thing: lighter drawing
 const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const reduced = Boolean(motion && motion.matches);
@@ -849,6 +849,7 @@ function start() {
                 render();
             },
             lost,
+            notice: showMessage,
             problem: text => {
                 setText('problem', text);
                 $('problem').hidden = !text;

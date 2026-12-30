@@ -189,16 +189,27 @@ The CD's track list is read with the kernel's ioctls (`lib/toc.py`, using `/usr/
 - Titles in scripts outside the built-in dot font (for example Japanese or Cyrillic) use a system
   font.
 
-## bridgething store version (Linux only)
+## bridgething store version
 
-The same page and the same `lib/`, installed from bridgething's desktop app, which runs the
-computer half as an extension. No terminal and no SSH. It talks to the page over bridgething's
-own messages, so it also works over Bluetooth, where the visualizer may switch to motion that
-is labelled as simulated.
+The same page, installed from bridgething's desktop app. No terminal and no SSH. On Linux the
+computer half runs as an extension, with the same `lib/` as above. On macOS and Windows the page
+asks the desktop app's own media controls, and the extension only looks up lyrics the app does
+not have. It also works over Bluetooth.
 
-It needs `playerctl`; volume, visualizer sound, CD data and ripping use `wpctl`, `pactl`,
-`parec`, `busctl`, `udevadm`, `cdparanoia` and `/usr/bin/python3`. The screen names what is
-missing. RIP CD appears only with the CD Mode GNOME extension.
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Player, cover art, keys, seek, volume | yes | yes | yes |
+| Synced lyrics | yes | yes | yes |
+| Visualizer | real sound | simulated | simulated |
+| Track number and CD track list | yes | no | no |
+| Rip status and RIP CD (CD Mode GNOME extension) | yes | no | no |
+
+Linux has been tried on a device. macOS and Windows are written from bridgething's source and
+tested against a stand-in; nobody has tried them on those systems yet.
+
+On Linux it needs `playerctl`; volume, visualizer sound, CD data and ripping use `wpctl`,
+`pactl`, `parec`, `busctl`, `udevadm`, `cdparanoia` and `/usr/bin/python3`. The screen names what
+is missing. Without `playerctl` or the extension the player is shown as on the other systems.
 
 Differences from the version above: no cover images from the music's folder, no art that a
 browser leaves in `/tmp`, and art a player links to is fetched only from the hosts listed in

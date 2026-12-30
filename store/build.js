@@ -4,7 +4,7 @@
 // Publishes nothing.
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zip } from '../carthing/zip.js';
 
@@ -46,7 +46,7 @@ export async function bundleFiles() {
     // desktop/ and lib/ stay side by side, as in the repository, so imports need no rewriting.
     for (const [folder, prefix] of [['public', ''], ['lib', 'extension/lib/'], ['extension', 'extension/desktop/']]) {
         for (const path of await walk(join(ROOT, folder)))
-            await add(prefix + relative(join(ROOT, folder), path), path);
+            await add(prefix + relative(join(ROOT, folder), path).split(sep).join('/'), path);
     }
     await add('manifest.json', join(STORE, 'manifest.json'));
     await add('icon.svg', join(ROOT, 'carthing/app/icon.svg'));
@@ -86,7 +86,8 @@ function landing(source, app) {
 </style>
 <h1>${escape(app.name)}</h1>
 <p>${escape(app.description)}</p>
-<p><strong>Linux only.</strong> For a Spotify Car Thing running bridgething, with its desktop app on the PC.</p>
+<p>For a Spotify Car Thing running bridgething, with its desktop app on a Linux, macOS or Windows computer.</p>
+<p>Linux only: real sound in the visualizer, CD track lists and rip status. Tried on Linux; the macOS and Windows support has not been tried on those systems yet.</p>
 <p>Add this address as a source in the bridgething app, then install ${escape(app.name)} ${escape(version.version)}:</p>
 <code>${escape(source.base_url)}/catalog.v1.json</code>
 <p><a href="${escape(app.source)}">Source, licence and notes</a></p>

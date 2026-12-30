@@ -1,11 +1,11 @@
 // The store version end to end: the built bundle in headless Chromium, the extension under
-// Node with a stand-in for Deno, and a fake daemon between them. The real Deno is
-// used by one test, when DENO, the PATH or bridgething's own copy has it.
+// Node with a stand-in for Deno, and a fake daemon between them. One test uses
+// the real Deno, when DENO, the PATH or bridgething's own copy has it.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
@@ -13,27 +13,17 @@ import { AUDIO_WINDOW, CHUNK_BYTES, artChunk, createService, toMono, validateMes
 import { TOOLS } from '../extension/system.js';
 import { build, bundleFiles } from '../store/build.js';
 import { browser, FAKE_PROGRAMS, fakeBridge, pause, until, workspace } from './fakebridge.js';
+import { deno } from './deno.js';
+import { track } from './fakedaemon.js';
 
-const noChromium = (() => {
+const noShell = process.platform === 'win32' && 'needs a POSIX shell';
+const noChromium = noShell || (() => {
     try {
         execFileSync(process.env.CHROMIUM || 'chromium', ['--version'], { stdio: 'ignore' });
         return false;
     } catch {
         return 'no Chromium';
     }
-})();
-
-const deno = await (async () => {
-    const runtime = join(homedir(), '.local/share/bridgething/runtime');
-    const own = (await readdir(runtime).catch(() => [])).filter(n => /^deno-\d/.test(n)).sort().map(n => join(runtime, n, 'deno'));
-    return [process.env.DENO, 'deno', ...own].filter(Boolean).find(path => {
-        try {
-            execFileSync(path, ['--version'], { stdio: 'ignore' });
-            return true;
-        } catch {
-            return false;
-        }
-    });
 })();
 
 const hello = { v: 1, t: 'hello', sid: 's', full: true };
@@ -123,7 +113,7 @@ test('the site is reproducible and its catalog matches the files', async t => {
     const archive = await zipOf(first);
     assert.equal(version.download.size, archive.length);
     assert.equal(version.download.sha256, createHash('sha256').update(archive).digest('hex'));
-    assert.ok(app.description.length <= 300 && /Linux only/.test(app.description));
+    assert.ok(app.description.length < 300 && /macOS, Windows/.test(app.description) && /Linux only:/.test(app.description));
     assert.ok(app.screenshots.length >= 1 && app.screenshots.length <= 6);
     for (const url of [...app.screenshots, app.icon, version.download.url])
         await readFile(join(first.out, url.slice(url.indexOf('/cd-display/') + 12)));
@@ -152,7 +142,7 @@ const artShown = b => b.run('(i => !i.hidden && i.src.startsWith("blob:") && i.n
 const kinds = (bridge, t) => bridge.link.sent.filter(s => s.message.data?.t === t);
 const audioFrames = (bridge, since) => bridge.link.sent.filter(s => s.at >= since && s.bytes && s.bytes[1] === 1);
 
-test('the extension runs under the real Deno with only the manifest\'s permissions', { skip: !deno && 'no Deno', timeout: 30000 }, async t => {
+test('the extension runs under the real Deno with only the manifest\'s permissions', { skip: (!deno && 'no Deno') || (process.platform !== 'linux' && 'the stand-in programs are Linux ones'), timeout: 30000 }, async t => {
     const space = await workspace();
     t.after(() => space.remove());
     const bridge = await fakeBridge(space);
@@ -278,8 +268,10 @@ test('store version end to end', { skip: noChromium, timeout: 180000 }, async t 
         await b.key('m'); // visualizer -> cd
         await until(async () => await screen(b) === 'cd', 'cd view');
         assert.equal(await bridge.host.stop(), 0);
+        bridge.daemon.become('linux', { connected: false, next: null }); // the desktop app is closed
         await until(async () => await screen(b) === 'signal', 'lost');
         assert.equal(await text(b, 'signal-hint'), 'OPEN BRIDGETHING ON YOUR PC');
+        bridge.daemon.become('linux', { next: track() });
         await space.cdMode();
         await bridge.host.start();
         await until(async () => await screen(b) === 'cd', 'back');
@@ -303,22 +295,25 @@ test('store version end to end', { skip: noChromium, timeout: 180000 }, async t 
         await until(async () => (await commands()).length > before.length, 'still working');
     });
 
+    // Linux with its extension never asks the daemon to do the work.
+    assert.deepEqual(bridge.daemon.commands, []);
+    assert.ok(!bridge.daemon.requests.some(r => r === 'asset.get' || r === 'lyrics.get'), String(bridge.daemon.requests));
     assert.deepEqual(bridge.bad, []);
     assert.deepEqual(b.problems, []);
     assert.deepEqual(bridge.logs.filter(l => /^error|Error/.test(l)), []);
 });
 
-test('missing programs and other systems are named on the screen', { skip: noChromium, timeout: 60000 }, async t => {
+test('missing programs are named; without playerctl or Linux the player still shows', { skip: noChromium, timeout: 60000 }, async t => {
     const b = await browser();
     t.after(() => b.close());
     async function withHost(options, env, check) {
         const space = await workspace(options);
-        const bridge = await fakeBridge(space);
+        const bridge = await fakeBridge(space, { profile: env.FAKE_OS ? 'windows' : 'linux' });
         try {
             await bridge.host.start(env);
             await pause(500);
             await b.go(bridge.url);
-            await check();
+            await check(bridge);
         } finally {
             await b.go('about:blank');
             await bridge.close();
@@ -328,12 +323,22 @@ test('missing programs and other systems are named on the screen', { skip: noChr
     await withHost({ without: ['parec', 'wpctl'] }, {}, async () => {
         await until(async () => await text(b, 'problem') === 'MISSING ON YOUR PC: parec, wpctl', 'banner');
         assert.equal(await screen(b), 'cd');
+        assert.equal(await text(b, 'cd-total'), '', 'the extension\'s own picture');
     });
-    await withHost({ without: ['playerctl'] }, {}, async () => {
-        await until(async () => await text(b, 'signal-hint') === 'Install playerctl on your PC', 'playerctl');
+    // Without playerctl the computer's own media controls still work: show the player, not an error.
+    await withHost({ without: ['playerctl'] }, {}, async bridge => {
+        await until(async () => await screen(b) === 'cd', 'the player');
+        await until(async () => await text(b, 'problem') === 'MISSING ON YOUR PC: playerctl', 'banner');
+        assert.equal(await text(b, 'leg-source'), 'VLC');
+        await b.click('#key-next');
+        await until(() => bridge.daemon.commands.includes('skipNext'), 'next through the daemon');
     });
+    // Another system: its own player, no banner, nothing about Linux.
     await withHost({}, { FAKE_OS: 'windows' }, async () => {
-        await until(async () => /Linux/.test(await text(b, 'signal-hint')), 'linux only');
-        assert.equal(await screen(b), 'signal');
+        await until(async () => await screen(b) === 'cd', 'the player');
+        await pause(2500);
+        assert.equal(await screen(b), 'cd');
+        assert.equal(await hidden(b, 'problem'), true);
+        assert.equal(await hidden(b, 'ripkey'), true);
     });
 });

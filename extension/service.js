@@ -1,5 +1,15 @@
 // Talks to the page on the Car Thing over bridgething's forward messages. Nothing is sent, and
 // no player is watched, unless the page has said hello recently.
+//
+// Every message is JSON with v (protocol version) and, from the page, sid (the page's session):
+//   page: hello{full}  cmd{id,command}  art{id,kind,version,i}  audio{on}  ack{seq}
+//         lyrics{id,title,artist,album,durationS}
+//   here: here{epoch}  problem{linux,missing}  state{seq,epoch,state}  lyrics{seq,trackId,state,lines}
+//         position{seq,position}  rip{seq,rip}  result{id,ok,...}  found{id,state,lines}
+// and binary audio and art chunks (audioChunk, artChunk). A message with a missing, extra or
+// wrongly typed field is dropped. lyrics/found serves a page that shows the daemon's own player
+// (macOS, Windows): title, artist and album are at most 200 characters, durationS at most a day
+// (0: unknown); lookups are at least LYRICS_GAP_MS apart and only the newest waiting one is kept.
 import { Buffer } from 'node:buffer';
 import { runCommand, validateCommand } from '../lib/commands.js';
 
@@ -13,6 +23,8 @@ const ACK_TIMEOUT_MS = 1000;
 export const CHUNK_BYTES = 8192;
 export const ART_MAX_BYTES = 2 * 1024 * 1024;
 const MAX_MESSAGE = 1024;
+const MAX_LYRICS_MESSAGE = 4096;
+export const LYRICS_GAP_MS = 1500;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 const isInt = (v, max = 0xffffffff) => Number.isInteger(v) && v >= 0 && v <= max;
@@ -40,6 +52,9 @@ export function validateMessage(payload) {
             (payload.kind === 'art' || payload.kind === 'rip') && isText(payload.version, 64) ? payload : null;
     case 'audio':
         return has('on') && typeof payload.on === 'boolean' ? payload : null;
+    case 'lyrics':
+        return has('id', 'title', 'artist', 'album', 'durationS') && isInt(payload.id) && isInt(payload.durationS, 86400) &&
+            [payload.title, payload.artist, payload.album].every(v => typeof v === 'string' && v.length <= 200) ? payload : null;
     case 'ack':
         return has('seq') && isInt(payload.seq) ? payload : null;
     default:
@@ -87,7 +102,7 @@ const trim = data => JSON.parse(JSON.stringify(data, clip));
  * createRuntime() builds {app, watcher, audio} on first use; problem() says what is wrong with
  * this computer ({linux, missing}).
  */
-export function createService({ host, createRuntime, problem, clock = Date.now, sweepMs = 500,
+export function createService({ host, createRuntime, problem, findLyrics = null, clock = Date.now, sweepMs = 500,
     epoch = `${clock().toString(36)}-${Math.floor(Math.random() * 1e6)}` }) {
     const devices = new Map();
     let runtime = null;
@@ -95,6 +110,9 @@ export function createService({ host, createRuntime, problem, clock = Date.now, 
     let unsubscribe = null;
     let problemSent = '';
     let seq = 0;
+    let wanted = null;      // the lyrics lookup waiting its turn
+    let lookupTimer = null;
+    let lookedUp = -Infinity;
 
     const sendJson = (id, message) => host.send(id, { encoding: 'json', data: { v: PROTOCOL, ...message } });
     const sendBytes = (id, bytes) => host.send(id, { encoding: 'binary', data: bytes.toString('base64') });
@@ -237,6 +255,31 @@ export function createService({ host, createRuntime, problem, clock = Date.now, 
         sendBytes(id, artChunk(m.id, m.i, held && held.version === m.version ? held : null));
     }
 
+    function lookUp() {
+        if (lookupTimer || !wanted)
+            return;
+        lookupTimer = setTimeout(async () => {
+            const { id, m } = wanted;
+            wanted = null;
+            lookedUp = clock();
+            let found = null;
+            try {
+                found = await findLyrics({ title: m.title, artist: m.artist, album: m.album, durationS: m.durationS });
+            } catch (e) {
+                host.log('warn', `lyrics: ${e.message}`);
+            }
+            const d = devices.get(id);
+            if (d && present(d) && d.sid === m.sid) {
+                sendJson(id, {
+                    t: 'found', id: m.id, state: found ? found.state : 'none',
+                    lines: (found?.lines || []).slice(0, 600).map(l => ({ ...l, text: String(l.text || '').slice(0, 200) })),
+                });
+            }
+            lookupTimer = null;
+            lookUp();
+        }, Math.max(0, lookedUp + LYRICS_GAP_MS - clock()));
+    }
+
     function idle() {
         if (watching && ![...devices.values()].some(present)) {
             watching = false;
@@ -277,7 +320,8 @@ export function createService({ host, createRuntime, problem, clock = Date.now, 
             idle();
         },
         message(id, wire) {
-            if (wire.encoding !== 'json' || JSON.stringify(wire.data ?? null).length > MAX_MESSAGE)
+            const limit = wire.data?.t === 'lyrics' ? MAX_LYRICS_MESSAGE : MAX_MESSAGE;
+            if (wire.encoding !== 'json' || JSON.stringify(wire.data ?? null).length > limit)
                 return;
             const m = validateMessage(wire.data);
             if (!m)
@@ -295,11 +339,16 @@ export function createService({ host, createRuntime, problem, clock = Date.now, 
                 art(id, m);
             else if (m.t === 'audio')
                 audio(id, d, m.on);
-            else if (m.t === 'ack' && d.audio)
+            else if (m.t === 'lyrics' && findLyrics) {
+                wanted = { id, m };
+                lookUp();
+            } else if (m.t === 'ack' && d.audio)
                 d.audio.waiting.delete(m.seq);
         },
         stop() {
             clearInterval(sweep);
+            clearTimeout(lookupTimer);
+            wanted = null;
             for (const d of devices.values())
                 stopAudio(d);
             unsubscribe?.();
