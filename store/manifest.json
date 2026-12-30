@@ -2,7 +2,7 @@
   "id": "01a2bb0a-9b10-7a5d-abd0-02c6c6da89be",
   "name": "CD Display",
   "version": "0.3.0",
-  "description": "A 90s CD player for your computer's music (Linux, macOS, Windows, with the bridgething desktop app): cover art, lyrics, controls, visualizer. Linux only: real sound in the visualizer (elsewhere simulated), CD track lists and rip status. On Linux, install playerctl.",
+  "description": "A 90s CD player for your computer's music (Linux, macOS, Windows, with the bridgething desktop app): cover art, lyrics, controls, visualizer. Linux only: real sound in the visualizer (elsewhere simulated), CD track lists and rip status. Linux needs playerctl. macOS and Windows: not yet tested.",
   "icon": "icon.svg",
   "config": [],
   "permissions": [],
