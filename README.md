@@ -194,7 +194,9 @@ The CD's track list is read with the kernel's ioctls (`lib/toc.py`, using `/usr/
 The same page, installed from bridgething's desktop app. No terminal and no SSH. On Linux the
 computer half runs as an extension, with the same `lib/` as above. On macOS and Windows the page
 asks the desktop app's own media controls, and the extension only looks up lyrics the app does
-not have. It also works over Bluetooth.
+not have. bridgething's desktop app connects over the USB cable, not
+Bluetooth. A phone with bridgething's app connects over Bluetooth and uses the same surfaces, with
+simulated motion; that is untested.
 
 | | Linux | macOS | Windows |
 |---|---|---|---|

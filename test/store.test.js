@@ -227,7 +227,8 @@ test('store version end to end', { skip: noChromium, timeout: 180000 }, async t 
             }
         }, 'capture ended');
         bridge.link.dropFromPage = false;
-        await until(async () => audioFrames(bridge, Date.now() - 500).length > 3, 'audio again');
+        // If the page counted the gap as a slow link, it tries real sound again only after 30 s.
+        await until(async () => audioFrames(bridge, Date.now() - 500).length > 3, 'audio again', 45000);
     });
 
     await t.test('slow link: simulated and labelled; commands and lyrics still work', async () => {
